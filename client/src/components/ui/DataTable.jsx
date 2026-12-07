@@ -172,7 +172,7 @@ export default function DataTable({
   // Render header cell
   const renderHeader = (header) => {
     const column = header.column;
-    const canSort = Boolean(column?.getCanSort?.());
+    const canSort = Boolean(header.getCanSort?.());
     const colSize = column?.getSize?.();
 
     return (
@@ -180,8 +180,8 @@ export default function DataTable({
         key={header.id}
         role="columnheader"
         scope="col"
-        className={`th ${canSort ? 'cursor-pointer select-none hover:bg-primary-soft/50' : ''} ${column?.getIsFiltered?.() ? 'text-accent' : ''}`}
-        onClick={canSort ? column.getToggleSortingHandler() : undefined}
+        className={`th ${canSort ? 'cursor-pointer select-none hover:bg-primary-soft/50' : ''} ${header.getIsFiltered?.() ? 'text-accent' : ''}`}
+        onClick={canSort ? header.getToggleSortingHandler() : undefined}
         style={colSize ? { width: colSize } : undefined}
       >
         {header.isPlaceholder ? null : (
@@ -189,16 +189,16 @@ export default function DataTable({
             {flexRender(column.columnDef.header, header.getContext())}
             {canSort && (
               <span className="inline-flex">
-                {column.getIsSorted() === 'asc' ? (
+                {header.getIsSorted() === 'asc' ? (
                   <ChevronUp className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                ) : column.getIsSorted() === 'desc' ? (
+                ) : header.getIsSorted() === 'desc' ? (
                   <ChevronDown className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 ) : (
                   <ChevronUp className="h-3.5 w-3.5 text-ink-subtle opacity-50" aria-hidden="true" />
                 )}
               </span>
             )}
-            {column?.getCanFilter?.() && column?.getIsFiltered?.() && (
+            {header?.getCanFilter?.() && header?.getIsFiltered?.() && (
               <button
                 type="button"
                 onClick={(e) => {
