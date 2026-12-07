@@ -72,7 +72,7 @@ export default function Navbar({
     if (mobileOpen) setMobileOpen(false);
   };
 
-  const Icon = (item) => <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />;
+  const Icon = ({ icon: Comp }) => Comp ? <Comp className="h-5 w-5 shrink-0" aria-hidden="true" /> : null;
 
   return (
     <>
@@ -139,7 +139,7 @@ export default function Navbar({
                 aria-current={active ? 'page' : undefined}
                 aria-label={item.label}
               >
-                <Icon item />
+                <Icon icon={item.icon} />
                 {!collapsed && <span className="truncate">{item.label}</span>}
                 {active && !collapsed && (
                   <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true" />
