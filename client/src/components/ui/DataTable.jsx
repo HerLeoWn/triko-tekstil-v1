@@ -8,14 +8,21 @@ import {
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table';
-import { useState, useMemo, useEffect } from 'react';
-import { ChevronUp, ChevronDown, ChevronRight, Check, CheckCheck, Minus, Search, Loader2 } from 'lucide-react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  X,
+} from 'lucide-react';
 
 const columnHelper = createColumnHelper();
 
 export default function DataTable({
-  columns,
-  data,
+  columns = [],
+  data = [],
   keyField = 'id',
   sortable = true,
   filterable = true,
@@ -35,6 +42,9 @@ export default function DataTable({
   virtualized = false,
   virtualItemHeight = 44,
 }) {
+  const safeData = Array.isArray(data) ? data : [];
+  const safeColumns = Array.isArray(columns) ? columns : [];
+
   const [sorting, setSorting] = useState([]);
   const [columnFilters, setColumnFilters] = useState([]);
   const [paginationState, setPaginationState] = useState({ pageIndex: 0, pageSize });
@@ -44,20 +54,7 @@ export default function DataTable({
 
   // Build column defs with TanStack column helper
   const columnDefs = useMemo(() => {
-    const defs = columns.map((col) => {
-      const base = {
-        id: col.id,
-        accessorKey: col.accessorKey,
-        header: col.header,
-        cell: col.cell ? (info) => col.cell(info.getValue(), info.row.original) : undefined,
-        enableSorting: sortable && col.sortable !== false,
-        enableFiltering: filterable && col.filterable !== false,
-        filterFn: col.filterFn || 'includesString',
-        size: col.width,
-        minSize: col.minWidth,
-        maxSize: col.maxWidth,
-      };
-
+    return safeColumns.map((col) => {
       // Selection column
       if (col.id === '_selection') {
         return columnHelper.display({
@@ -74,7 +71,7 @@ export default function DataTable({
             <IndeterminateCheckbox
               checked={row.getIsSelected()}
               onChange={(e) => row.toggleSelected(e.target.checked)}
-              aria-label={`${row.original[keyField] || row.index} numaralı satırı seç`}
+              aria-label={`${row.original?.[keyField] || row.index} numaralı satırı seç`}
             />
           ),
           enableSorting: false,
@@ -87,9 +84,10 @@ export default function DataTable({
       if (col.id === '_expand') {
         return columnHelper.display({
           id: '_expand',
-          header: null,
+          header: () => null,
           cell: ({ row }) => (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 row.toggleExpanded();
@@ -119,15 +117,25 @@ export default function DataTable({
         });
       }
 
-      return columnHelper.accessor(base.accessorKey, base);
-    });
+      const base = {
+        id: col.id || col.accessorKey,
+        header: col.header,
+        cell: col.cell ? (info) => col.cell(info.getValue(), info.row.original) : undefined,
+        enableSorting: sortable && col.sortable !== false,
+        enableFiltering: filterable && col.filterable !== false,
+        filterFn: col.filterFn || 'includesString',
+        size: col.width,
+        minSize: col.minWidth,
+        maxSize: col.maxWidth,
+      };
 
-    return defs;
-  }, [columns, keyField, sortable, filterable]);
+      return columnHelper.accessor(col.accessorKey, base);
+    });
+  }, [safeColumns, keyField, sortable, filterable]);
 
   // Create table instance
   const table = useReactTable({
-    data,
+    data: safeData,
     columns: columnDefs,
     state: {
       sorting,
@@ -148,8 +156,6 @@ export default function DataTable({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: pagination ? getPaginationRowModel() : undefined,
     getExpandedRowModel: expandable ? getExpandedRowModel() : undefined,
-    manualPagination: !pagination,
-    pageCount: pagination ? Math.ceil(data.length / pageSize) : -1,
   });
 
   // Sync selection with parent
@@ -157,48 +163,56 @@ export default function DataTable({
     if (onSelectionChange) {
       const selectedKeys = Object.entries(rowSelection)
         .filter(([, v]) => v)
-        .map(([k]) => data[parseInt(k)]?.[keyField])
+        .map(([k]) => safeData[parseInt(k, 10)]?.[keyField])
         .filter(Boolean);
       onSelectionChange(selectedKeys);
     }
-  }, [rowSelection, data, keyField, onSelectionChange]);
+  }, [rowSelection, safeData, keyField, onSelectionChange]);
 
   // Render header cell
   const renderHeader = (header) => {
     const column = header.column;
-    const canSort = column.columnDef.enableSorting;
+    const canSort = Boolean(column?.getCanSort?.());
+    const colSize = column?.getSize?.();
+
     return (
       <th
-        className={`th ${canSort ? 'cursor-pointer select-none hover:bg-primary-soft/50' : ''} ${column.getIsFiltered() ? 'text-accent' : ''}`}
+        key={header.id}
+        role="columnheader"
+        scope="col"
+        className={`th ${canSort ? 'cursor-pointer select-none hover:bg-primary-soft/50' : ''} ${column?.getIsFiltered?.() ? 'text-accent' : ''}`}
         onClick={canSort ? column.getToggleSortingHandler() : undefined}
-        style={column.getSize().width ? { width: column.getSize().width } : undefined}
+        style={colSize ? { width: colSize } : undefined}
       >
-        <div className="flex items-center gap-1.5">
-          {flexRender(column.columnDef.header, header.getContext())}
-          {canSort && (
-            <span className="inline-flex">
-              {column.getIsSorted() === 'asc' ? (
-                <ChevronUp className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              ) : column.getIsSorted() === 'desc' ? (
-                <ChevronDown className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="h-3.5 w-3.5 text-ink-subtle opacity-50" aria-hidden="true" />
-              )}
-            </span>
-          )}
-          {column.getCanFilter() && column.getIsFiltered() && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                column.setFilterValue(undefined);
-              }}
-              className="p-0.5 rounded hover:bg-surface transition-colors focus-ring"
-              aria-label={`${column.id} filtresini temizle`}
-            >
-              <X className="h-3.5 w-3.5 text-ink-muted" />
-            </button>
-          )}
-        </div>
+        {header.isPlaceholder ? null : (
+          <div className="flex items-center gap-1.5">
+            {flexRender(column.columnDef.header, header.getContext())}
+            {canSort && (
+              <span className="inline-flex">
+                {column.getIsSorted() === 'asc' ? (
+                  <ChevronUp className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                ) : column.getIsSorted() === 'desc' ? (
+                  <ChevronDown className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5 text-ink-subtle opacity-50" aria-hidden="true" />
+                )}
+              </span>
+            )}
+            {column?.getCanFilter?.() && column?.getIsFiltered?.() && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  column.setFilterValue(undefined);
+                }}
+                className="p-0.5 rounded hover:bg-surface transition-colors focus-ring"
+                aria-label={`${column.id} filtresini temizle`}
+              >
+                <X className="h-3.5 w-3.5 text-ink-muted" />
+              </button>
+            )}
+          </div>
+        )}
       </th>
     );
   };
@@ -206,10 +220,14 @@ export default function DataTable({
   // Render data cell
   const renderCell = (cell) => {
     const column = cell.column;
+    const colSize = column?.getSize?.();
+
     return (
       <td
+        key={cell.id}
+        role="gridcell"
         className="td"
-        style={column.getSize().width ? { width: column.getSize().width } : undefined}
+        style={colSize ? { width: colSize } : undefined}
       >
         {flexRender(column.columnDef.cell, cell.getContext())}
       </td>
@@ -223,7 +241,7 @@ export default function DataTable({
           <thead>
             <tr>
               {table.getAllLeafColumns().map((col) => (
-                <th key={col.id} className="th" style={col.getSize().width ? { width: col.getSize().width } : undefined}>
+                <th key={col.id} className="th" style={col.getSize() ? { width: col.getSize() } : undefined}>
                   <div className="h-4 w-full bg-primary-soft/50 animate-pulse rounded" />
                 </th>
               ))}
@@ -261,6 +279,7 @@ export default function DataTable({
           />
           {globalFilter && (
             <button
+              type="button"
               onClick={() => setGlobalFilter('')}
               className="p-1 rounded hover:bg-surface transition-colors focus-ring text-ink-muted"
               aria-label="Aramayı temizle"
@@ -269,7 +288,7 @@ export default function DataTable({
             </button>
           )}
           <span className="text-sm text-ink-muted ml-auto">
-            {table.getFilteredRowModel().rows.length} / {data.length} kayıt
+            {table.getFilteredRowModel().rows.length} / {safeData.length} kayıt
           </span>
         </div>
       )}
@@ -278,48 +297,37 @@ export default function DataTable({
         <thead className={stickyHeader ? 'sticky top-0 z-10' : ''}>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id} role="row">
-              {headerGroup.headers.map((header) => (
-                <th key={header.id} role="columnheader" scope="col">
-                  {renderHeader(header)}
-                </th>
-              ))}
+              {headerGroup.headers.map((header) => renderHeader(header))}
             </tr>
           ))}
         </thead>
         <tbody>
           {table.getRowModel().rows.length === 0 ? (
             <tr>
-              <td colSpan={table.getAllLeafColumns().length} className="py-12 text-center text-ink-muted">
+              <td colSpan={Math.max(table.getAllLeafColumns().length, 1)} className="py-12 text-center text-ink-muted">
                 {emptyMessage}
               </td>
             </tr>
           ) : (
-            table.getRowModel().rows.map((row, rowIndex) => (
-              <tr
-                key={row.id}
-                className={`tr ${rowClassName?.(row.original) || ''} ${row.getIsSelected() ? 'tr-selected' : ''}`}
-                onClick={() => onRowClick?.(row.original, row)}
-                role="row"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onRowClick?.(row.original, row);
-                  }
-                }}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} role="gridcell">
-                    {renderCell(cell)}
-                  </td>
-                ))}
-                {/* Expanded row content */}
-                {expandable && expandedContent && row.getCanExpand() && (
-                  <tr
-                    className={`${row.getIsExpanded() ? '' : 'hidden'}`}
-                    role="row"
-                    aria-hidden={!row.getIsExpanded()}
-                  >
+            table.getRowModel().rows.map((row) => (
+              <>
+                <tr
+                  key={row.id}
+                  className={`tr ${rowClassName?.(row.original) || ''} ${row.getIsSelected() ? 'tr-selected' : ''}`}
+                  onClick={() => onRowClick?.(row.original, row)}
+                  role="row"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick?.(row.original, row);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => renderCell(cell))}
+                </tr>
+                {expandable && expandedContent && row.getCanExpand() && row.getIsExpanded() && (
+                  <tr key={`${row.id}-expanded`} role="row">
                     <td colSpan={table.getAllLeafColumns().length} className="p-0 border-0">
                       <div className="bg-primary-soft/30 p-4 border-t border-border">
                         {expandedContent(row.original, row)}
@@ -327,7 +335,7 @@ export default function DataTable({
                     </td>
                   </tr>
                 )}
-              </tr>
+              </>
             ))
           )}
         </tbody>
@@ -352,6 +360,7 @@ export default function DataTable({
 
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
               className="btn-ghost btn-sm p-2"
@@ -360,9 +369,10 @@ export default function DataTable({
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm text-ink-muted">
-              Sayfa {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+              Sayfa {table.getState().pagination.pageIndex + 1} / {Math.max(table.getPageCount(), 1)}
             </span>
             <button
+              type="button"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
               className="btn-ghost btn-sm p-2"
@@ -373,7 +383,7 @@ export default function DataTable({
           </div>
 
           <div className="text-sm text-ink-muted">
-            Toplam {data.length} kayıt
+            Toplam {safeData.length} kayıt
           </div>
         </div>
       )}
