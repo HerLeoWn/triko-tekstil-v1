@@ -743,7 +743,7 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
               ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger`)
     .run(JSON.stringify(kayit));
   yoneticilereGonder({
-    baslik: 'Fasoncu Yola Çıktı 🚚`,
+    baslik: 'Fasoncu Yola Çıktı 🚚',
     metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika sonra burada olacak.`,
     url: '/?view=gelen',
   });
