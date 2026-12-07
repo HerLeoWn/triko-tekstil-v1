@@ -51,7 +51,9 @@ export default function Navbar({
   onViewChange,
   onCikis,
   collapsed,
-  onToggle
+  onToggle,
+  okunmamisMesaj = 0,
+  onMesajAc
 }) {
   const [darkMode, setDarkMode] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
