@@ -1,6 +1,6 @@
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
-export default function StatCards({ cards, className = '', columns = 4 }) {
+export function StatCards({ cards, className = '', columns = 4 }) {
   const colClasses = {
     1: 'grid-cols-1',
     2: 'grid-cols-1 sm:grid-cols-2',

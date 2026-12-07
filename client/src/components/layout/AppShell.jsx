@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
-import MobilAlt from './MobilAlt';
+import { MobilAlt } from './MobilAlt';
 
 export default function AppShell({ kullanici, onCikis }) {
   const location = useLocation();

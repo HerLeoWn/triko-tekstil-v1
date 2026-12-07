@@ -1,10 +1,9 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
-import StatCards from '../components/ui/StatCards.jsx';
-import { STOK_OZET_CARDS } from '../components/ui/StatCards.jsx';
+import { StatCards, STOK_OZET_CARDS } from '../components/ui/StatCards.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
-import { Badge, DepoBadge } from '../components/ui/Badge.jsx';
+import { Badge, DepoBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { Donut, Legend } from '../Charts.jsx';
 import { swatch } from '../renk.js';

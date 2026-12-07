@@ -1,9 +1,9 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
-import { PageHeader } from '../components/ui/PageHeader.jsx';
-import { DataTable } from '../components/ui/DataTable.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import DataTable from '../components/ui/DataTable.jsx';
 import { StatCards, MUHASEBE_OZET_CARDS } from '../components/ui/StatCards.jsx';
-import { Badge, DurumBadge } from '../components/ui/Badge.jsx';
+import { Badge, DurumBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 

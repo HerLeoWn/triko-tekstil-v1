@@ -49,7 +49,7 @@ const TAB_LABELS = {
   hareketler: 'Hareketler',
 };
 
-export default function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
+export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const role = kullanici?.rol || 'yonetici';
   const tabs = MOBILE_TABS[role] || MOBILE_TABS.yonetici;

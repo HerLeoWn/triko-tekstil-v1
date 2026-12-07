@@ -21,7 +21,6 @@ import KullanicilarNew from './pages/KullanicilarNew.jsx';
 
 // Eski sayfalar (geriye uyumluluk için)
 import { FasonculSayfa } from './components/fasoncu/FasonculSayfa.jsx';
-import { MuhasebeKapi } from './pages/Uygulama.jsx';
 
 function getRoleTabs(rol) {
   const allTabs = {

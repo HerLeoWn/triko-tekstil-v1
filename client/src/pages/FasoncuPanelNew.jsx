@@ -1,12 +1,12 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
-import { PageHeader } from '../components/ui/PageHeader.jsx';
-import { DataTable } from '../components/ui/DataTable.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import DataTable from '../components/ui/DataTable.jsx';
 import { StatCards, MUHASEBE_OZET_CARDS } from '../components/ui/StatCards.jsx';
-import { Badge, DurumBadge, RolBadge } from '../components/ui/Badge.jsx';
+import { Badge, DurumBadge, RolBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
-import { SlideOver } from '../components/ui/SlideOver.jsx';
+import SlideOver from '../components/ui/SlideOver.jsx';
 
 function FasoncuPanelSayfa({ kullanici, onCikis, refresh }) {
   const { data, canli, refresh: trikoRefresh, run } = useTriko({ fasoncu: true });

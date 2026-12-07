@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
-import { PageHeader } from '../components/ui/PageHeader.jsx';
-import { DataTable } from '../components/ui/DataTable.jsx';
-import { Badge, DurumBadge } from '../components/ui/Badge.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import DataTable from '../components/ui/DataTable.jsx';
+import { Badge, DurumBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 

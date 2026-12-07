@@ -2,7 +2,7 @@ import { useMemo, useState, useCallback } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
-import { Badge, RolBadge, DurumBadge } from '../components/ui/Badge.jsx';
+import { Badge, RolBadge, DurumBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import SlideOver from '../components/ui/SlideOver.jsx';
 
