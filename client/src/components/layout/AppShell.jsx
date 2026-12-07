@@ -1,35 +1,39 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
 import { MobilAlt } from './MobilAlt';
 
-export default function AppShell({ kullanici, onCikis }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+export default function AppShell({
+  kullanici,
+  onCikis,
+  sidebarOpen,
+  onSidebarToggle,
+  mobileMenuOpen,
+  onMobileMenuToggle,
+  activeView,
+  activeTab,
+  onViewChange,
+  tabs,
+  children
+}) {
+  const [currentView, setCurrentView] = useState(activeView || 'stok');
 
-  // Sync URL view param with navbar
-  const currentView = new URLSearchParams(location.search).get('view') || 'stok';
+  // Sync with parent's activeView
+  useEffect(() => {
+    setCurrentView(activeView || 'stok');
+  }, [activeView]);
 
-  // Handle view change from URL or navbar
-  const handleViewChange = useCallback((view) => {
-    const params = new URLSearchParams(location.search);
-    params.set('view', view);
-    navigate(`?${params.toString()}`, { replace: true });
-    setMobileMenuOpen(false);
-  }, [location.search, navigate]);
+  // Handle view change from navbar or mobile tabs
+  const handleViewChange = useCallback((view, tab = '') => {
+    setCurrentView(view);
+    onViewChange?.(view, tab);
+  }, [onViewChange]);
 
   // Handle mobile menu toggle
   const handleToggleMobileMenu = useCallback(() => {
-    setMobileMenuOpen((prev) => !prev);
-  }, []);
+    onMobileMenuToggle?.((prev) => !prev);
+  }, [onMobileMenuToggle]);
 
-  // Close mobile menu on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname]);
-
-  // Keyboard shortcut: Ctrl/Cmd + K for command palette (future)
+  // Keyboard shortcut: Ctrl/Cmd + K for command palette
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -48,6 +52,12 @@ export default function AppShell({ kullanici, onCikis }) {
         kullanici={kullanici}
         onCikis={onCikis}
         onToggleMobileMenu={handleToggleMobileMenu}
+        collapsed={!sidebarOpen}
+        onToggle={onSidebarToggle}
+        tabs={tabs}
+        activeView={currentView}
+        activeTab={activeTab}
+        onViewChange={handleViewChange}
       />
 
       {/* Main Content Area */}
@@ -56,14 +66,13 @@ export default function AppShell({ kullanici, onCikis }) {
         className={`
           transition-all duration-normal
           lg:ml-64
-          ${mobileMenuOpen ? 'lg:ml-64' : 'lg:ml-64'}
         `}
         role="main"
         tabIndex={-1}
       >
         {/* Page Header Area - rendered by each page via PageHeader component */}
         <div className="p-4 lg:p-6 pt-6 lg:pt-8">
-          <Outlet />
+          {children}
         </div>
       </main>
 
@@ -73,7 +82,7 @@ export default function AppShell({ kullanici, onCikis }) {
         onSec={handleViewChange}
         kullanici={kullanici}
         acik={mobileMenuOpen}
-        onKapat={() => setMobileMenuOpen(false)}
+        onKapat={() => onMobileMenuToggle?.(false)}
       />
     </div>
   );

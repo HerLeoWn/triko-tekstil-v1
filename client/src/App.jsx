@@ -3,7 +3,6 @@ import { api } from './api.js';
 import { KurulumEkrani, GirisEkrani } from './Auth1.jsx';
 import { HesapFormu } from './components/hesap/HesapFormu.jsx';
 import AppShell from './components/layout/AppShell.jsx';
-import Navbar from './components/layout/Navbar.jsx';
 import CommandPalette from './components/ui/CommandPalette.jsx';
 import { useTriko } from './hooks/useTriko.js';
 import { useMesajlar } from './hooks/useMesajlar.js';
@@ -201,26 +200,21 @@ export default function App() {
   return (
     <>
       <AppShell
+        kullanici={kullanici}
+        onCikis={async () => {
+          await api.post('/api/cikis').catch(() => {});
+          setKullanici(null);
+          setDurum('giris');
+        }}
         sidebarOpen={sidebarOpen}
         onSidebarToggle={handleSidebarToggle}
         mobileMenuOpen={mobileMenuOpen}
         onMobileMenuToggle={setMobileMenuOpen}
+        activeView={view}
+        activeTab={activeTab}
+        onViewChange={handleViewChange}
+        tabs={tabs}
       >
-        <Navbar
-          kullanici={kullanici}
-          tabs={tabs}
-          activeView={view}
-          activeTab={activeTab}
-          onViewChange={handleViewChange}
-          onCikis={async () => {
-            await api.post('/api/cikis').catch(() => {});
-            setKullanici(null);
-            setDurum('giris');
-          }}
-          collapsed={!sidebarOpen}
-          onToggle={handleSidebarToggle}
-        />
-
         <main className="flex-1 overflow-auto">
           <PageComponent
             kullanici={kullanici}
