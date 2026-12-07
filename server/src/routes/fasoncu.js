@@ -57,6 +57,17 @@ try {
   console.error('Eski roller temizlenemedi:', e.message);
 }
 
+
+for (const sql of [
+  "ALTER TABLE fasoncu_rota ADD COLUMN alincak_mal TEXT",
+  "ALTER TABLE fasoncu_rota ADD COLUMN tahmini_dk INTEGER DEFAULT 0",
+  "ALTER TABLE fasoncu_rota ADD COLUMN bitis_zamani TEXT",
+  "ALTER TABLE fasoncu_rota ADD COLUMN not_metni TEXT",
+  "ALTER TABLE fasoncu_rota ADD COLUMN alarm_gonderildi INTEGER DEFAULT 0"
+]) {
+  try { db.exec(sql); } catch {}
+}
+
 const router = express.Router();
 let sonKonum = null; // fasoncunun son bildirdiği konum (bellekte)
 
@@ -153,8 +164,13 @@ const rotaBul = (id, userId) => {
 const rotaSatir = (r) => ({
   id: r.id,
   ad: r.ad,
-  duraklar: JSON.parse(r.duraklar),
+  duraklar: JSON.parse(r.duraklar || "[]"),
   durum: r.durum,
+  alincakMal: r.alincak_mal ?? "",
+  tahminiDk: r.tahmini_dk ?? 0,
+  bitisZamani: r.bitis_zamani ?? null,
+  not: r.not_metni ?? "",
+  alarmGonderildi: !!r.alarm_gonderildi,
   sonZiyaretGun: r.son_ziyaret_gun,
   soruGun: r.soru_gun,
   alindiGun: r.alindi_gun,
@@ -294,21 +310,38 @@ router.get('/api/fasoncu/rotalar', wrap((req, res) => {
 
 router.post('/api/fasoncu/rotalar', wrap((req, res) => {
   const ad = String(req.body.ad ?? '').trim().slice(0, 60);
-  if (!ad) throw new Error('Rotasyona bir ad verin.');
+  if (!ad) throw new Error('Dükkan / rota adı girin.');
   const duraklar = duraklariDogrula(req.body.duraklar);
+  const alincakMal = String(req.body.alincakMal ?? '').trim().slice(0, 200);
+  const notMetni = String(req.body.not ?? '').trim().slice(0, 200);
+  const durum = req.body.durum === 'pasif' ? 'pasif' : 'aktif';
+  const tahminiDk = Math.max(0, parseInt(req.body.tahminiDk, 10) || 0);
+  const bitisZamani = durum === 'aktif' && tahminiDk > 0
+    ? new Date(Date.now() + tahminiDk * 60000).toISOString()
+    : null;
   const id = uid();
-  db.prepare(`INSERT INTO fasoncu_rota (id, fasoncu_id, ad, duraklar, durum, tarih) VALUES (?,?,?,?,'aktif',?)`)
-    .run(id, req.kullanici.id, ad, JSON.stringify(duraklar), now());
+  db.prepare(`INSERT INTO fasoncu_rota (id, fasoncu_id, ad, duraklar, durum, alincak_mal, tahmini_dk, bitis_zamani, not_metni, alarm_gonderildi, tarih)
+              VALUES (?,?,?,?,?,?,?,?,?,0,?)`)
+    .run(id, req.kullanici.id, ad, JSON.stringify(duraklar), durum, alincakMal, tahminiDk, bitisZamani, notMetni, now());
   res.status(201).json({ ok: true, id });
 }));
 
 router.put('/api/fasoncu/rotalar/:id', wrap((req, res) => {
-  rotaBul(req.params.id, req.kullanici.id);
-  const ad = String(req.body.ad ?? '').trim().slice(0, 60);
-  if (!ad) throw new Error('Rotasyona bir ad verin.');
-  const duraklar = duraklariDogrula(req.body.duraklar);
-  db.prepare('UPDATE fasoncu_rota SET ad = ?, duraklar = ? WHERE id = ?')
-    .run(ad, JSON.stringify(duraklar), req.params.id);
+  const mevcut = rotaBul(req.params.id, req.kullanici.id);
+  const ad = req.body.ad !== undefined ? String(req.body.ad).trim().slice(0, 60) : mevcut.ad;
+  if (!ad) throw new Error('Dükkan / rota adı girin.');
+  const duraklar = req.body.duraklar ? duraklariDogrula(req.body.duraklar) : JSON.parse(mevcut.duraklar || "[]");
+  const alincakMal = req.body.alincakMal !== undefined ? String(req.body.alincakMal).trim().slice(0, 200) : (mevcut.alincak_mal ?? "");
+  const notMetni = req.body.not !== undefined ? String(req.body.not).trim().slice(0, 200) : (mevcut.not_metni ?? "");
+  const durum = req.body.durum !== undefined ? (req.body.durum === 'pasif' ? 'pasif' : 'aktif') : mevcut.durum;
+  const tahminiDk = req.body.tahminiDk !== undefined ? Math.max(0, parseInt(req.body.tahminiDk, 10) || 0) : (mevcut.tahmini_dk ?? 0);
+  const bitisZamani = durum === 'aktif'
+    ? (req.body.tahminiDk !== undefined
+        ? (tahminiDk > 0 ? new Date(Date.now() + tahminiDk * 60000).toISOString() : null)
+        : mevcut.bitis_zamani)
+    : null;
+  db.prepare(`UPDATE fasoncu_rota SET ad = ?, duraklar = ?, durum = ?, alincak_mal = ?, tahmini_dk = ?, bitis_zamani = ?, not_metni = ?, alarm_gonderildi = 0 WHERE id = ?`)
+    .run(ad, JSON.stringify(duraklar), durum, alincakMal, tahminiDk, bitisZamani, notMetni, req.params.id);
   res.json({ ok: true });
 }));
 
@@ -677,6 +710,58 @@ router.post('/api/fason-islemler/:id/reddet', wrap((req, res) => {
   bildirimEkle(h.fasoncu_id,
     `${h.tip === 'alim' ? 'Alım' : 'Teslim'} reddedildi (${depoAd(h.depo_id)})${not ? ` · Neden: ${not}` : ''}`, 'red', h.id);
   res.json({ ok: true });
+}));
+
+
+// Süre dolduğunda fasoncunun telefonuna push bildirimi atar
+router.post('/api/fasoncu/rotalar/:id/alarm', wrap((req, res) => {
+  const r = rotaBul(req.params.id, req.kullanici.id);
+  if (!r.alarm_gonderildi) {
+    db.prepare('UPDATE fasoncu_rota SET alarm_gonderildi = 1 WHERE id = ?').run(r.id);
+    bildirimEkle(
+      req.kullanici.id,
+      `${r.ad}: Tahmini süre doldu, mal bitmiş olabilir! Tekrar ara.`,
+      'rota_alarm',
+      r.id
+    );
+  }
+  res.json({ ok: true });
+}));
+
+// Fasoncu ana depoya gelirken yöneticiye ETA bildirir (tam koordinat gizli kalır)
+router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
+  const tahminiDk = Math.max(1, parseInt(req.body.tahminiDk, 10) || 10);
+  const varisZamani = new Date(Date.now() + tahminiDk * 60000).toISOString();
+  const kayit = {
+    fasoncuId: req.kullanici.id,
+    fasoncuAd: req.kullanici.ad,
+    tahminiDk,
+    varisZamani,
+    tarih: now(),
+  };
+  db.prepare(`INSERT INTO ayarlar (anahtar, deger) VALUES ('fasoncu_eta', ?)
+              ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger`)
+    .run(JSON.stringify(kayit));
+  yoneticilereGonder({
+    baslik: 'Fasoncu Yola Çıktı 🚚`,
+    metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika sonra burada olacak.`,
+    url: '/?view=gelen',
+  });
+  yoneticiyeMesaj(
+    `${req.kullanici.ad} ana depoya mal getiriyor · Tahmini varış: ${tahminiDk} dakika`,
+    req.kullanici.ad
+  );
+  res.json({ ok: true, eta: kayit });
+}));
+
+// Yönetici ve fasoncu aktif ETA bilgisini okur (koordinat içermez)
+router.get('/api/fasoncu/eta', wrap((req, res) => {
+  const r = db.prepare("SELECT deger FROM ayarlar WHERE anahtar = 'fasoncu_eta'").get();
+  if (!r) return res.json(null);
+  const eta = JSON.parse(r.deger);
+  // Varış zamanı 30 dakikadan fazla geçmişse gösterme
+  if (new Date(eta.varisZamani).getTime() + 30 * 60000 < Date.now()) return res.json(null);
+  res.json(eta);
 }));
 
 export default router;

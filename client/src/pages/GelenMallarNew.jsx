@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api.js';
 import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
@@ -8,6 +9,13 @@ import { swatch } from '../renk.js';
 function GelenMallarSayfa() {
   const { data, refresh: trikoRefresh, run } = useTriko({ yonetici: true });
   const [viewMode, setViewMode] = useState('bekleyen');
+  const [fasoncuEta, setFasoncuEta] = useState(null);
+  useEffect(() => {
+    const cek = () => api.get('/api/fasoncu/eta').then(setFasoncuEta).catch(() => {});
+    cek();
+    const t = setInterval(cek, 10000);
+    return () => clearInterval(t);
+  }, []);
 
   const tumGelen = useMemo(() => {
     return (data.gelen || []).map((g) => {
@@ -95,6 +103,20 @@ function GelenMallarSayfa() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {fasoncuEta && (() => {
+          const kalanDk = Math.max(0, Math.ceil((new Date(fasoncuEta.varisZamani).getTime() - Date.now()) / 60000));
+          return (
+            <div className="card p-4 mb-6 ring-2 ring-primary flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-primary">Fasoncu Yolda 🚚</p>
+                <p className="text-base font-semibold text-ink mt-0.5">
+                  {fasoncuEta.fasoncuAd} ana depoya geliyor · {kalanDk > 0 ? `Tahmini ${kalanDk} dakika kaldı` : 'Depoya ulaşmış olmalı'}
+                </p>
+              </div>
+              <Badge variant="info" size="md">{kalanDk > 0 ? `~${kalanDk} dk` : 'Vardı'}</Badge>
+            </div>
+          );
+        })()}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
           <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Bekleyen Onay</p>

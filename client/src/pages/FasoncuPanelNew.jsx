@@ -1,27 +1,291 @@
-import { useMemo, useState, useCallback, useEffect } from 'react';
+import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
+import { api } from '../api.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
 import { Badge, DurumBadge } from '../components/ui/Badge';
 import { swatch } from '../renk.js';
 import SlideOver from '../components/ui/SlideOver.jsx';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// İki koordinat arası kuş uçuşu mesafe (km)
+function mesafeKm(lat1, lng1, lat2, lng2) {
+  if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) return null;
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Harita üzerinde tek tıkla konum seçme bileşeni
+function KonumHaritaSecici({ lat, lng, onChange }) {
+  const mapRef = useRef(null);
+  const mapInst = useRef(null);
+  const markerRef = useRef(null);
+
+  useEffect(() => {
+    if (!mapRef.current || mapInst.current) return;
+    const basLat = Number.isFinite(lat) ? lat : 41.0335;
+    const basLng = Number.isFinite(lng) ? lng : 28.9094;
+    const map = L.map(mapRef.current).setView([basLat, basLng], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+    }).addTo(map);
+
+    const icon = L.divIcon({
+      className: '',
+      html: '<div style="width:22px;height:22px;border-radius:9999px;background:#e11d48;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"></div>',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    });
+
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      markerRef.current = L.marker([lat, lng], { icon }).addTo(map);
+    }
+
+    map.on('click', (e) => {
+      const { lat: cLat, lng: cLng } = e.latlng;
+      if (markerRef.current) markerRef.current.setLatLng([cLat, cLng]);
+      else markerRef.current = L.marker([cLat, cLng], { icon }).addTo(map);
+      onChange(Number(cLat.toFixed(6)), Number(cLng.toFixed(6)));
+    });
+
+    mapInst.current = map;
+    setTimeout(() => map.invalidateSize(), 200);
+    return () => {
+      map.remove();
+      mapInst.current = null;
+      markerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mapInst.current && Number.isFinite(lat) && Number.isFinite(lng)) {
+      mapInst.current.setView([lat, lng], 15);
+      if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
+    }
+  }, [lat, lng]);
+
+  return (
+    <div className="space-y-1.5">
+      <div ref={mapRef} className="h-56 w-full rounded-xl border border-border overflow-hidden z-0" />
+      <p className="text-xs text-ink-muted">Haritada dükkanın olduğu yere dokunarak konumu işaretleyebilirsiniz.</p>
+    </div>
+  );
+}
 
 function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const { data, refresh: trikoRefresh, run } = useTriko({ fasoncu: true });
   const [bildirimFormOpen, setBildirimFormOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState(propTab || 'bildirimler');
+  const [rotaFormOpen, setRotaFormOpen] = useState(false);
+  const [editingRota, setEditingRota] = useState(null);
+  const [rotaKonum, setRotaKonum] = useState({ lat: 41.0335, lng: 28.9094 });
+  const [activeTab, setActiveTab] = useState(propTab || 'rotasyonlar');
   const [durumFiltre, setDurumFiltre] = useState('bekleyen');
+
+  // Canlı GPS konumu ve geri sayım sayacı
+  const [benimKonum, setBenimKonum] = useState(null);
+  const [gpsDurum, setGpsDurum] = useState('bekliyor');
+  const [simdi, setSimdi] = useState(Date.now());
+  const [etaModalOpen, setEtaModalOpen] = useState(false);
+  const [etaDakika, setEtaDakika] = useState(15);
+  const [aktifEta, setAktifEta] = useState(null);
 
   useEffect(() => {
     if (propTab && propTab !== activeTab) setActiveTab(propTab);
   }, [propTab]);
+
+  // Her saniye geri sayım güncellemesi
+  useEffect(() => {
+    const t = setInterval(() => setSimdi(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Canlı GPS takibi (arka planda sunucuya gönderir, yönetici görmez)
+  useEffect(() => {
+    if (!('geolocation' in navigator)) {
+      setGpsDurum('yok');
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        setBenimKonum({ lat, lng });
+        setGpsDurum('aktif');
+        api.post('/api/konum/fasoncu', { lat, lng }).catch(() => {});
+      },
+      () => setGpsDurum('kapali'),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
+
+  // Mevcut ETA durumunu çek
+  useEffect(() => {
+    api.get('/api/fasoncu/eta').then(setAktifEta).catch(() => {});
+  }, [data.gelen]);
 
   const handleTabSelect = (t) => {
     setActiveTab(t);
     onTabChange?.(t);
   };
 
-  // Gelen mal bildirimleri (/api/fasoncu/gelen-mallar)
+  // Süresi dolan rotalar için otomatik alarm tetikle
+  useEffect(() => {
+    (data.fasoncu_rotalar || []).forEach((r) => {
+      if (r.durum === 'aktif' && r.bitisZamani && !r.alarmGonderildi) {
+        if (new Date(r.bitisZamani).getTime() <= simdi) {
+          api.post(`/api/fasoncu/rotalar/${r.id}/alarm`).then(() => trikoRefresh()).catch(() => {});
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('Triko · Süre Doldu!', {
+              body: `${r.ad}: Tahmini süre doldu, mal bitmiş olabilir, tekrar ara!`,
+            });
+          }
+        }
+      }
+    });
+  }, [data.fasoncu_rotalar, simdi, trikoRefresh]);
+
+  // Akıllı Önceliklendirilmiş Rotasyon Listesi
+  const siraliRotalar = useMemo(() => {
+    return (data.fasoncu_rotalar || [])
+      .map((r) => {
+        const durak = Array.isArray(r.duraklar) && r.duraklar[0] ? r.duraklar[0] : null;
+        const km = benimKonum && durak ? mesafeKm(benimKonum.lat, benimKonum.lng, durak.lat, durak.lng) : null;
+        const bitisMs = r.bitisZamani ? new Date(r.bitisZamani).getTime() : null;
+        const kalanSn = bitisMs ? Math.max(0, Math.floor((bitisMs - simdi) / 1000)) : 0;
+        const hazirMi = r.durum === 'aktif' && kalanSn === 0;
+        return {
+          ...r,
+          durak,
+          km,
+          kalanSn,
+          hazirMi,
+        };
+      })
+      .sort((a, b) => {
+        // 1. Pasifler her zaman en altta
+        if (a.durum !== b.durum) return a.durum === 'aktif' ? -1 : 1;
+        // 2. İkisi de aktifse: hazır olan (süresi 0) en üstte
+        if (a.hazirMi !== b.hazirMi) return a.hazirMi ? -1 : 1;
+        // 3. İkisi de hazır ise: en yakın mesafe (km) en üstte
+        if (a.hazirMi && b.hazirMi) {
+          if (a.km !== null && b.km !== null) return a.km - b.km;
+          return 0;
+        }
+        // 4. İkisinin de süresi devam ediyorsa: kalan süre + mesafe ağırlıklı skor (1 km ≈ 3 dk ağırlık)
+        const skorA = (a.kalanSn / 60) + (a.km ?? 5) * 3;
+        const skorB = (b.kalanSn / 60) + (b.km ?? 5) * 3;
+        return skorA - skorB;
+      });
+  }, [data.fasoncu_rotalar, benimKonum, simdi]);
+
+  // Ana depoya tahmini süreyi hesapla
+  const depoyaTahminiDkHesapla = () => {
+    const depo = typeof data.depo_konum === 'string' ? JSON.parse(data.depo_konum) : data.depo_konum;
+    if (benimKonum && depo?.lat && depo?.lng) {
+      const km = mesafeKm(benimKonum.lat, benimKonum.lng, depo.lat, depo.lng);
+      // Şehir içi ortalama 25 km/s + 3 dk trafik payı
+      return Math.max(3, Math.round((km / 25) * 60 + 3));
+    }
+    return 15;
+  };
+
+  const handleDepoyaGeliyorumAc = () => {
+    setEtaDakika(depoyaTahminiDkHesapla());
+    setEtaModalOpen(true);
+  };
+
+  const handleDepoyaGeliyorumGonder = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/api/fasoncu/depoya-geliyorum', { tahminiDk: etaDakika });
+      setAktifEta(res.eta);
+      setEtaModalOpen(false);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRotaModalAc = (rota = null) => {
+    setEditingRota(rota);
+    const d = rota?.duraklar?.[0];
+    if (d && Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
+      setRotaKonum({ lat: d.lat, lng: d.lng });
+    } else if (benimKonum) {
+      setRotaKonum({ lat: benimKonum.lat, lng: benimKonum.lng });
+    } else {
+      setRotaKonum({ lat: 41.0335, lng: 28.9094 });
+    }
+    setRotaFormOpen(true);
+  };
+
+  const handleRotaKaydet = async (e) => {
+    e.preventDefault();
+    const ad = document.getElementById('rota-ad').value.trim();
+    const alincakMal = document.getElementById('rota-mal').value.trim();
+    const durum = document.getElementById('rota-durum').value;
+    const tahminiDk = Number(document.getElementById('rota-dk').value || 0);
+    const not = document.getElementById('rota-not').value.trim();
+    const payload = {
+      ad,
+      alincakMal,
+      durum,
+      tahminiDk: durum === 'aktif' ? tahminiDk : 0,
+      not,
+      duraklar: [{ ad, lat: rotaKonum.lat, lng: rotaKonum.lng }],
+    };
+    try {
+      if (editingRota) await api.put(`/api/fasoncu/rotalar/${editingRota.id}`, payload);
+      else await api.post('/api/fasoncu/rotalar', payload);
+      setRotaFormOpen(false);
+      setEditingRota(null);
+      await trikoRefresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRotaDurumToggle = async (r) => {
+    const yeniDurum = r.durum === 'aktif' ? 'pasif' : 'aktif';
+    try {
+      await api.put(`/api/fasoncu/rotalar/${r.id}`, {
+        durum: yeniDurum,
+        tahminiDk: yeniDurum === 'aktif' ? 0 : 0,
+      });
+      await trikoRefresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRotaSureGuncelle = async (r, dk) => {
+    try {
+      await api.put(`/api/fasoncu/rotalar/${r.id}`, {
+        durum: 'aktif',
+        tahminiDk: dk,
+      });
+      await trikoRefresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRotaSil = async (id) => {
+    if (!window.confirm('Bu dükkan/rotasyon silinsin mi?')) return;
+    try {
+      await api.del(`/api/fasoncu/rotalar/${id}`);
+      await trikoRefresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  // Gelen mal bildirimleri
   const bildirimler = useMemo(() => {
     return (data.gelen || []).map((g) => {
       const iso = g.tarih || '';
@@ -35,13 +299,9 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         saat,
         rawTarih: iso,
         durum: g.durum || 'bekliyor',
-        urunKod: kalemler.length > 1
-          ? `${ilk.urunKod || ilk.urun_kod || ilk.kod || '-'} (+${kalemler.length - 1})`
-          : (ilk.urunKod || ilk.urun_kod || ilk.kod || '-'),
-        modelAd: kalemler.length > 1
-          ? kalemler.map((k) => k.urunAd || k.urun_ad || k.ad).filter(Boolean).join(', ') || '-'
-          : (ilk.urunAd || ilk.urun_ad || ilk.ad || '-'),
-        renk: kalemler.length > 1 ? `${kalemler.length} renk` : (ilk.renk || '-'),
+        urunKod: ilk.urunKod || ilk.urun_kod || '-',
+        modelAd: ilk.urunAd || ilk.urun_ad || '-',
+        renk: ilk.renk || '-',
         not: g.not ?? g.not_metni ?? '',
       };
     }).sort((a, b) => new Date(b.rawTarih || 0) - new Date(a.rawTarih || 0));
@@ -51,206 +311,363 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const onaylananBildirimler = useMemo(() => bildirimler.filter((b) => b.durum !== 'bekliyor'), [bildirimler]);
   const gosterilenBildirimler = durumFiltre === 'bekleyen' ? bekleyenBildirimler : onaylananBildirimler;
 
-  const rotalar = useMemo(() => Array.isArray(data.fasoncu_rotalar) ? data.fasoncu_rotalar : [], [data.fasoncu_rotalar]);
-
-  const islemler = useMemo(() => {
-    return (data.fason_islemler || []).map((it) => {
-      const iso = it.tarih || '';
-      const tarih = iso.includes('T') ? iso.split('T')[0] : iso.slice(0, 10);
-      const kalemler = Array.isArray(it.kalemler) ? it.kalemler : [];
-      const ilk = kalemler[0] || {};
-      return {
-        id: it.id,
-        tarih: tarih || '-',
-        tip: it.tip || 'teslim',
-        durum: it.durum || 'bekliyor',
-        depo: it.depo || '-',
-        hedef: it.hedef || it.hedefDis || '-',
-        urun: ilk.kod || ilk.urunAd || '-',
-        toplamSeri: kalemler.reduce((s, k) => s + Number(k.toplamSeri ?? 0), 0),
-        cuval: kalemler.reduce((s, k) => s + Number(k.cuval ?? 0), 0),
-        not: it.not || '',
-      };
-    });
-  }, [data.fason_islemler]);
-
-  const bildirimStats = useMemo(() => ({
-    bekleyen: bekleyenBildirimler.length,
-    onaylanan: onaylananBildirimler.length,
-    toplam: bildirimler.length,
-  }), [bekleyenBildirimler, onaylananBildirimler, bildirimler]);
-
-  const handleBildirimSubmit = useCallback(async (payload) => {
-    try {
-      await run('bildirGelenMal', payload);
-      setBildirimFormOpen(false);
-    } catch (e) {
-      alert(e.message);
-    }
-  }, [run]);
+  const formatSure = (sn) => {
+    const dk = Math.floor(sn / 60);
+    const s = sn % 60;
+    return `${String(dk).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   return (
     <div className="min-h-screen bg-bg pb-10">
       <PageHeader
         title="Fasoncu Paneli"
-        subtitle="Gelen mal bildirimleri, rotasyonlar ve depo işlemleri"
+        subtitle="Akıllı rota sırası, mal bildirimleri ve ana depo varış bildirimi"
         actions={[
-          { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
-          { label: 'Yeni Bildirim', onClick: () => setBildirimFormOpen(true), variant: 'primary', icon: 'plus' },
+          { label: 'Ana Depoya Geliyorum', onClick: handleDepoyaGeliyorumAc, variant: 'primary', icon: 'truck' },
+          { label: 'Dükkan Ekle', onClick: () => handleRotaModalAc(null), variant: 'ghost', icon: 'plus' },
+          { label: 'Mal Bildir', onClick: () => setBildirimFormOpen(true), variant: 'ghost', icon: 'plus' },
         ]}
         tabs={[
-          { id: 'bildirimler', label: 'Bildirimler', icon: 'list', count: bildirimler.length },
-          { id: 'rotasyonlar', label: 'Rotasyonlar', icon: 'repeat', count: rotalar.length },
-          { id: 'konum', label: 'Depo İşlemleri & Konum', icon: 'map-pin', count: islemler.length },
+          { id: 'rotasyonlar', label: 'Rotasyonlar (Sıralı)', icon: 'repeat', count: siraliRotalar.length },
+          { id: 'bildirimler', label: 'Mal Bildirimleri', icon: 'list', count: bildirimler.length },
         ]}
         activeTab={activeTab}
         onTabChange={handleTabSelect}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {activeTab === 'bildirimler' && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3 mb-6">
-              <div className="card p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Bekleyen Onay</p>
-                <p className="mt-1 text-2xl font-semibold text-warning tabular-nums">{bildirimStats.bekleyen}</p>
-              </div>
-              <div className="card p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Onaylanan / Geçmiş</p>
-                <p className="mt-1 text-2xl font-semibold text-success tabular-nums">{bildirimStats.onaylanan}</p>
-              </div>
-              <div className="card p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Bildirim</p>
-                <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{bildirimStats.toplam}</p>
-              </div>
+        {/* GPS ve Depoya Geliş Durum Şeridi */}
+        <div className="grid gap-4 sm:grid-cols-2 mb-6">
+          <div className="card p-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Canlı Konum & Mesafe Hesabı</p>
+              <p className="text-sm font-medium text-ink mt-1">
+                {gpsDurum === 'aktif'
+                  ? 'GPS Açık · Dükkan mesafeleri canlı hesaplanıyor (Depo tam konumunuzu görmez)'
+                  : 'GPS izni bekleniyor · Mesafe hesabı için konum izni verin'}
+              </p>
+            </div>
+            <Badge variant={gpsDurum === 'aktif' ? 'success' : 'warning'} size="sm">
+              {gpsDurum === 'aktif' ? 'GPS Aktif' : 'GPS Kapalı'}
+            </Badge>
+          </div>
+
+          <div className="card p-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Varış Durumu</p>
+              <p className="text-sm font-medium text-ink mt-1">
+                {aktifEta
+                  ? `Depoya bildirim gönderildi · Tahmini ${aktifEta.tahminiDk} dk`
+                  : 'Henüz ana depoya çıkış bildirimi yapılmadı'}
+              </p>
+            </div>
+            <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm">
+              Yola Çıktım Bildir
+            </button>
+          </div>
+        </div>
+
+        {/* SEKME 1: AKILLI ROTASYONLAR */}
+        {activeTab === 'rotasyonlar' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
+                Öncelik Sırasına Göre Dükkanlar (Hazır & En Yakın En Üstte)
+              </h2>
+              <button onClick={() => handleRotaModalAc(null)} className="btn btn-sm">
+                + Yeni Dükkan Ekle
+              </button>
             </div>
 
-            <div className="card overflow-hidden">
-              <div className="border-b border-border flex overflow-x-auto">
-                {[
-                  { id: 'bekleyen', label: 'Onay Bekleyen', count: bildirimStats.bekleyen, variant: 'warning' },
-                  { id: 'onaylanan', label: 'Onaylanan / Geçmiş', count: bildirimStats.onaylanan, variant: 'success' },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setDurumFiltre(tab.id)}
-                    className={`px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-2 ${
-                      durumFiltre === tab.id ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {tab.label}
-                    <Badge variant={tab.variant} size="sm">{tab.count}</Badge>
-                  </button>
-                ))}
+            {siraliRotalar.length === 0 ? (
+              <div className="card p-10 text-center space-y-3">
+                <p className="text-ink-muted">Henüz kayıtlı dükkan/atölye yok.</p>
+                <button onClick={() => handleRotaModalAc(null)} className="btn btn-sm">
+                  İlk Dükkanı Haritadan Ekle
+                </button>
               </div>
+            ) : (
+              <div className="space-y-3">
+                {siraliRotalar.map((r, index) => {
+                  const sureDolduAlarm = r.durum === 'aktif' && r.bitisZamani && r.kalanSn === 0;
+                  return (
+                    <article
+                      key={r.id}
+                      className={`card p-5 transition-all ${
+                        r.durum === 'pasif'
+                          ? 'opacity-65'
+                          : sureDolduAlarm
+                          ? 'ring-2 ring-warning'
+                          : index === 0
+                          ? 'ring-2 ring-primary'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        {/* Sol: Sıra + Dükkan Adı + Alınacak Mal */}
+                        <div className="flex items-start gap-4">
+                          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-base ${
+                            r.durum === 'pasif'
+                              ? 'bg-border text-ink-muted'
+                              : index === 0
+                              ? 'bg-primary text-white'
+                              : 'bg-primary-soft text-primary'
+                          }`}>
+                            #{index + 1}
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-semibold text-base text-ink">{r.ad}</h3>
+                              <Badge variant={r.durum === 'aktif' ? 'success' : 'neutral'} size="sm">
+                                {r.durum === 'aktif' ? 'Aktif' : 'Pasif'}
+                              </Badge>
+                              {r.km !== null && (
+                                <Badge variant="outline-primary" size="sm">
+                                  {r.km.toFixed(1)} km
+                                </Badge>
+                              )}
+                              {r.durum === 'aktif' && (
+                                r.kalanSn > 0 ? (
+                                  <Badge variant="warning" size="sm">
+                                    Çıkışa: {formatSure(r.kalanSn)}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="success" size="sm">
+                                    {r.bitisZamani ? 'Süre Doldu · Ara!' : 'Alıma Hazır'}
+                                  </Badge>
+                                )
+                              )}
+                            </div>
 
-              <DataTable
-                data={gosterilenBildirimler}
-                columns={[
-                  { key: 'tarih', header: 'Tarih', className: 'min-w-[110px] whitespace-nowrap' },
-                  { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
-                  { key: 'durum', header: 'Durum', className: 'min-w-[110px]', render: (v) => <DurumBadge durum={v} size="sm" /> },
-                  { key: 'urunKod', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
-                  { key: 'modelAd', header: 'Model Adı', className: 'min-w-[170px]' },
-                  {
-                    key: 'renk',
-                    header: 'Renk',
-                    className: 'min-w-[100px]',
-                    render: (v) => v && v !== '-' && !v.includes('renk') ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
-                            style={{ background: swatch(v).bg, color: swatch(v).fg }}>
-                        {v}
-                      </span>
-                    ) : v,
-                  },
-                  { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
-                ]}
-                pageSize={10}
-                sortable
-                filterable
-                emptyMessage={durumFiltre === 'bekleyen' ? 'Bekleyen bildiriminiz yok' : 'Onaylanan bildiriminiz yok'}
-              />
-            </div>
-          </>
+                            <p className="text-sm text-ink">
+                              <span className="text-ink-muted">Alınacak:</span>{' '}
+                              <strong>{r.alincakMal || 'Belirtilmedi'}</strong>
+                            </p>
+                            {r.not && <p className="text-xs text-ink-muted">Not: {r.not}</p>}
+                          </div>
+                        </div>
+
+                        {/* Sağ: Hızlı Süre Atama, Aktif/Pasif, Harita, Düzenle */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-border">
+                            {[10, 30, 60, 120].map((dk) => (
+                              <button
+                                key={dk}
+                                type="button"
+                                onClick={() => handleRotaSureGuncelle(r, dk)}
+                                className="px-2 py-1 text-xs rounded hover:bg-primary-soft hover:text-primary transition-colors"
+                                title={`${dk} dakika geri sayım başlat`}
+                              >
+                                {dk >= 60 ? `${dk / 60}s` : `${dk}dk`}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => handleRotaSureGuncelle(r, 0)}
+                              className="px-2 py-1 text-xs font-medium text-success rounded hover:bg-success-soft transition-colors"
+                            >
+                              Hazır
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRotaDurumToggle(r)}
+                            className="btn-ghost btn-sm"
+                          >
+                            {r.durum === 'aktif' ? 'Pasif Yap' : 'Aktif Yap'}
+                          </button>
+
+                          {r.durak && (
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${r.durak.lat},${r.durak.lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-ghost btn-sm"
+                            >
+                              Yol Tarifi ↗
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleRotaModalAc(r)}
+                            className="btn-ghost btn-sm"
+                          >
+                            Düzenle
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRotaSil(r.id)}
+                            className="btn-ghost btn-sm text-danger"
+                          >
+                            Sil
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
-        {activeTab === 'rotasyonlar' && (
-          <div className="card p-0">
+        {/* SEKME 2: MAL BİLDİRİMLERİ */}
+        {activeTab === 'bildirimler' && (
+          <div className="card overflow-hidden">
+            <div className="border-b border-border flex overflow-x-auto">
+              {[
+                { id: 'bekleyen', label: 'Onay Bekleyen', count: bekleyenBildirimler.length, variant: 'warning' },
+                { id: 'onaylanan', label: 'Onaylanan / Geçmiş', count: onaylananBildirimler.length, variant: 'success' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setDurumFiltre(tab.id)}
+                  className={`px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-2 ${
+                    durumFiltre === tab.id ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                  <Badge variant={tab.variant} size="sm">{tab.count}</Badge>
+                </button>
+              ))}
+            </div>
+
             <DataTable
-              data={rotalar}
+              data={gosterilenBildirimler}
               columns={[
-                { key: 'ad', header: 'Rota Adı', className: 'font-semibold min-w-[160px]' },
+                { key: 'tarih', header: 'Tarih', className: 'min-w-[110px] whitespace-nowrap' },
+                { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
+                { key: 'durum', header: 'Durum', className: 'min-w-[110px]', render: (v) => <DurumBadge durum={v} size="sm" /> },
+                { key: 'urunKod', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
+                { key: 'modelAd', header: 'Model Adı', className: 'min-w-[170px]' },
                 {
-                  key: 'duraklar',
-                  header: 'Duraklar',
-                  className: 'min-w-[220px]',
-                  render: (v) => Array.isArray(v) ? v.join(' → ') : (v || '-'),
+                  key: 'renk',
+                  header: 'Renk',
+                  className: 'min-w-[100px]',
+                  render: (v) => v && v !== '-' ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
+                          style={{ background: swatch(v).bg, color: swatch(v).fg }}>
+                      {v}
+                    </span>
+                  ) : '-',
                 },
-                { key: 'durum', header: 'Durum', render: (v) => <DurumBadge durum={v || 'aktif'} size="sm" /> },
-                { key: 'sonZiyaretGun', header: 'Son Ziyaret', className: 'text-ink-muted' },
+                { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
               ]}
-              pageSize={15}
+              pageSize={10}
               sortable
               filterable
-              emptyMessage="Tanımlı rotasyon kaydı yok"
+              emptyMessage={durumFiltre === 'bekleyen' ? 'Bekleyen bildiriminiz yok' : 'Onaylanan bildiriminiz yok'}
             />
           </div>
         )}
 
-        {activeTab === 'konum' && (
-          <div className="space-y-4">
-            {data.depo_konum && (() => {
-              const k = typeof data.depo_konum === 'string' ? JSON.parse(data.depo_konum) : data.depo_konum;
-              const tarihStr = k?.tarih ? new Date(k.tarih).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-              const mapsUrl = k?.lat && k?.lng ? `https://www.google.com/maps?q=${k.lat},${k.lng}` : null;
-              return (
-                <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Konumu</p>
-                    <p className="font-medium text-ink mt-1">
-                      {k?.lat && k?.lng ? `${Number(k.lat).toFixed(5)}, ${Number(k.lng).toFixed(5)}` : 'Konum bilgisi mevcut'}
-                      {tarihStr && <span className="ml-2 text-xs font-normal text-ink-muted">· Güncelleme: {tarihStr}</span>}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {mapsUrl && (
-                      <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm">
-                        Haritada Aç ↗
-                      </a>
-                    )}
-                    <Badge variant="depo" size="sm">Depo</Badge>
-                  </div>
-                </div>
-              );
-            })()}
-            <div className="card p-0">
-              <DataTable
-                data={islemler}
-                columns={[
-                  { key: 'tarih', header: 'Tarih', className: 'min-w-[110px]' },
-                  { key: 'tip', header: 'İşlem', render: (v) => <Badge variant={v === 'alim' ? 'outline-primary' : 'outline-accent'} size="sm">{v === 'alim' ? 'Alım' : 'Teslim'}</Badge> },
-                  { key: 'durum', header: 'Durum', render: (v) => <DurumBadge durum={v} size="sm" /> },
-                  { key: 'depo', header: 'Kaynak Depo' },
-                  { key: 'hedef', header: 'Hedef' },
-                  { key: 'urun', header: 'Ürün', className: 'font-semibold' },
-                  { key: 'toplamSeri', header: 'Seri', className: 'tabular-nums text-right font-medium text-primary' },
-                  { key: 'cuval', header: 'Çuval', className: 'tabular-nums text-right' },
-                  { key: 'not', header: 'Not', className: 'text-ink-muted' },
-                ]}
-                pageSize={15}
-                sortable
-                filterable
-                emptyMessage="Depo alım/teslim kaydı yok"
+        {/* MODAL 1: DÜKKAN / ROTA EKLE & DÜZENLE (HARİTALI) */}
+        <SlideOver
+          isOpen={rotaFormOpen}
+          onClose={() => { setRotaFormOpen(false); setEditingRota(null); }}
+          title={editingRota ? 'Dükkan / Rota Düzenle' : 'Yeni Dükkan Ekle'}
+          width="540px"
+          footer={
+            <div className="flex w-full justify-end gap-3">
+              <button type="button" onClick={() => { setRotaFormOpen(false); setEditingRota(null); }} className="btn-ghost">İptal</button>
+              <button type="submit" form="rota-form" className="btn">Kaydet</button>
+            </div>
+          }
+        >
+          <form id="rota-form" key={editingRota?.id || 'yeni-rota'} className="space-y-4" onSubmit={handleRotaKaydet}>
+            <div className="input-group">
+              <label htmlFor="rota-ad" className="label">Dükkan / Atölye Adı *</label>
+              <input id="rota-ad" type="text" className="inp" required placeholder="Örn: Vatan Mah. Dokumacı" defaultValue={editingRota?.ad || ''} />
+            </div>
+
+            <div className="input-group">
+              <label htmlFor="rota-mal" className="label">Ne Alınacak? (Sadece siz görürsünüz) *</label>
+              <input id="rota-mal" type="text" className="inp" required placeholder="Örn: 1900 Siyah ön-arka parçalar" defaultValue={editingRota?.alincakMal || ''} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="input-group">
+                <label htmlFor="rota-durum" className="label">Durum</label>
+                <select id="rota-durum" className="inp" defaultValue={editingRota?.durum || 'aktif'}>
+                  <option value="aktif">Aktif (Mal çıkacak / hazır)</option>
+                  <option value="pasif">Pasif (Henüz hazır değil)</option>
+                </select>
+              </div>
+              <div className="input-group">
+                <label htmlFor="rota-dk" className="label">Tahmini Çıkış (Dakika)</label>
+                <input id="rota-dk" type="number" min="0" className="inp" placeholder="0 = Hemen Hazır" defaultValue={editingRota?.tahminiDk ?? 0} />
+              </div>
+            </div>
+
+            <div className="input-group">
+              <div className="flex items-center justify-between mb-1">
+                <label className="label mb-0">Dükkan Konumu (Haritadan Seçin)</label>
+                {benimKonum && (
+                  <button
+                    type="button"
+                    onClick={() => setRotaKonum({ lat: benimKonum.lat, lng: benimKonum.lng })}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Şu Anki Konumumu Kullan
+                  </button>
+                )}
+              </div>
+              <KonumHaritaSecici
+                lat={rotaKonum.lat}
+                lng={rotaKonum.lng}
+                onChange={(lat, lng) => setRotaKonum({ lat, lng })}
               />
             </div>
-          </div>
-        )}
 
+            <div className="input-group">
+              <label htmlFor="rota-not" className="label">Not (isteğe bağlı)</label>
+              <input id="rota-not" type="text" className="inp" placeholder="Örn: Kapı girişi arka sokaktan" defaultValue={editingRota?.not || ''} />
+            </div>
+          </form>
+        </SlideOver>
+
+        {/* MODAL 2: ANA DEPOYA GELİYORUM BİLDİRİMİ */}
+        <SlideOver
+          isOpen={etaModalOpen}
+          onClose={() => setEtaModalOpen(false)}
+          title="Ana Depoya Geliş Bildirimi"
+          width="440px"
+          footer={
+            <div className="flex w-full justify-end gap-3">
+              <button type="button" onClick={() => setEtaModalOpen(false)} className="btn-ghost">İptal</button>
+              <button type="submit" form="eta-form" className="btn">Depoya Bildir</button>
+            </div>
+          }
+        >
+          <form id="eta-form" className="space-y-4" onSubmit={handleDepoyaGeliyorumGonder}>
+            <p className="text-sm text-ink-muted">
+              Depo sorumlusuna yalnızca <strong>tahmini kaç dakika sonra depoda olacağınız</strong> bildirim olarak gönderilir. Konumunuz paylaşılmaz.
+            </p>
+            <div className="input-group">
+              <label htmlFor="eta-dk" className="label">Tahmini Varış Süresi (Dakika) *</label>
+              <input
+                id="eta-dk"
+                type="number"
+                min="1"
+                max="240"
+                className="inp text-lg font-semibold"
+                value={etaDakika}
+                onChange={(e) => setEtaDakika(Number(e.target.value))}
+                required
+              />
+            </div>
+          </form>
+        </SlideOver>
+
+        {/* MODAL 3: YENİ GELEN MAL BİLDİRİMİ */}
         <SlideOver
           isOpen={bildirimFormOpen}
           onClose={() => setBildirimFormOpen(false)}
           title="Yeni Gelen Mal Bildirimi"
-          width="500px"
+          width="480px"
           footer={
             <div className="flex w-full justify-end gap-3">
               <button type="button" onClick={() => setBildirimFormOpen(false)} className="btn-ghost">İptal</button>
@@ -261,18 +678,23 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
           <form
             id="bildirim-form"
             className="space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              handleBildirimSubmit({
-                not: document.getElementById('bildirim-not').value.trim(),
-                kalemler: [{
-                  urunKod: document.getElementById('bildirim-urun-kod').value.trim(),
-                  urunAd: document.getElementById('bildirim-urun-ad').value.trim(),
-                  renk: document.getElementById('bildirim-renk').value.trim(),
-                  cuval: 0,
-                  toplam: 0,
-                }],
-              });
+              try {
+                await run('bildirGelenMal', {
+                  not: document.getElementById('bildirim-not').value.trim(),
+                  kalemler: [{
+                    urunKod: document.getElementById('bildirim-urun-kod').value.trim(),
+                    urunAd: document.getElementById('bildirim-urun-ad').value.trim(),
+                    renk: document.getElementById('bildirim-renk').value.trim(),
+                    cuval: 0,
+                    toplam: 0,
+                  }],
+                });
+                setBildirimFormOpen(false);
+              } catch (err) {
+                alert(err.message);
+              }
             }}
           >
             <div className="input-group">
