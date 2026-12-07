@@ -164,7 +164,8 @@ export default function DataTable({
   }, [rowSelection, data, keyField, onSelectionChange]);
 
   // Render header cell
-  const renderHeader = (column) => {
+  const renderHeader = (header) => {
+    const column = header.column;
     const canSort = column.columnDef.enableSorting;
     return (
       <th
