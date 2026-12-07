@@ -7,10 +7,6 @@ import {
   getExpandedRowModel,
   flexRender,
   createColumnHelper,
-  SortingState,
-  ColumnFiltersState,
-  PaginationState,
-  ExpandedState,
 } from '@tanstack/react-table';
 import { useState, useMemo, useEffect } from 'react';
 import { ChevronUp, ChevronDown, ChevronRight, Check, CheckCheck, Minus, Search, Loader2 } from 'lucide-react';
@@ -169,7 +165,7 @@ export default function DataTable({
 
   // Render header cell
   const renderHeader = (column) => {
-    const canSort = column.getCanSort();
+    const canSort = column.columnDef.enableSorting;
     return (
       <th
         className={`th ${canSort ? 'cursor-pointer select-none hover:bg-primary-soft/50' : ''} ${column.getIsFiltered() ? 'text-accent' : ''}`}
