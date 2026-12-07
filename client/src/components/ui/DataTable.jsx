@@ -136,7 +136,7 @@ export default function DataTable({
       const base = {
         id: colId,
         header: col.header ?? accessor,
-        cell: customRender ? (info) => customRender(info.getValue(), info.row.original) : undefined,
+        cell: customRender ? (info) => customRender(info.getValue(), info.row.original) : (info) => { const v = info.getValue(); return v === null || v === undefined || v === "" ? "-" : String(v); },
         enableSorting: sortable && col.sortable !== false,
         enableFiltering: filterable && col.filterable !== false,
         filterFn: col.filterFn || "includesString",
