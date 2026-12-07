@@ -4,39 +4,43 @@ import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
 import { Badge, DurumBadge } from '../components/ui/Badge.jsx';
 import { Empty } from '../components/ui/Empty.jsx';
+import { swatch } from '../renk.js';
 import SevkiyatForm from '../components/giden/SevkiyatForm.jsx';
 
 function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
-  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true });
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true, q: searchQuery });
   const [sevkiyatFormOpen, setSevkiyatFormOpen] = useState(false);
   const [editingSevkiyat, setEditingSevkiyat] = useState(null);
   const [selectedRows, setSelectedRows] = useState([]);
-  const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
+  const [viewMode, setViewMode] = useState('table');
 
-  // Transform giden data for table
   const sevkiyatlar = useMemo(() => {
-    return (data.giden || []).map((s) => ({
-      id: s.id,
-      tarih: s.tarih,
-      saat: s.saat,
-      arac: s.arac,
-      not: s.not,
-      durum: s.durum || 'bekliyor',
-      depo: s.depo?.ad || '-',
-      urun: s.urun?.kod || '-',
-      renk: s.renk || '-',
-      seri: s.seri,
-      cuval: s.cuval,
-      kismi: s.kismi,
-      toplamSeri: (s.cuval || 0) * (s.seri || 0) + (s.kismi || 0),
-      createdAt: s.created_at,
-    })).sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
+    return (data.giden || []).map((s) => {
+      const iso = s.tarih || '';
+      const tarihGun = iso.includes('T') ? iso.split('T')[0] : iso.slice(0, 10);
+      const saat = iso.includes('T') ? iso.split('T')[1].slice(0, 5) : '';
+      return {
+        id: s.id,
+        tarih: tarihGun || '-',
+        saat,
+        rawTarih: iso,
+        depo: typeof s.depo === 'object' ? (s.depo?.ad || '-') : (s.depo || '-'),
+        urun: s.kod || s.urun?.kod || '-',
+        renk: s.renk || '-',
+        toplamSeri: Number(s.seri) || 0,
+        cuval: Number(s.cuvalAdedi ?? s.cuval_adedi ?? s.cuval) || 0,
+        cuvalIci: Number(s.cuvalIci ?? s.cuval_ici) || 0,
+        stok: s.stok ?? 1,
+        ozet: s.ozet || '',
+        kalemler: s.kalemler || [],
+      };
+    }).sort((a, b) => new Date(b.rawTarih || 0) - new Date(a.rawTarih || 0));
   }, [data.giden]);
 
-  // Group by depo for card view
   const sevkiyatByDepo = useMemo(() => {
     const groups = {};
-    sevkiyatlar.forEach(s => {
+    sevkiyatlar.forEach((s) => {
       const key = s.depo || 'Diğer';
       if (!groups[key]) groups[key] = [];
       groups[key].push(s);
@@ -49,12 +53,11 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
     })).sort((a, b) => b.toplamSeri - a.toplamSeri);
   }, [sevkiyatlar]);
 
-  // Summary stats
   const stats = useMemo(() => ({
     toplamSevkiyat: sevkiyatlar.length,
     toplamSeri: sevkiyatlar.reduce((s, i) => s + i.toplamSeri, 0),
     toplamCuval: sevkiyatlar.reduce((s, i) => s + i.cuval, 0),
-    bekleyen: sevkiyatlar.filter(i => i.durum === 'bekliyor').length,
+    stoktanDusen: sevkiyatlar.filter((i) => Number(i.stok) === 1).length,
   }), [sevkiyatlar]);
 
   const handleNewSevkiyat = useCallback(() => {
@@ -81,7 +84,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
   }, [editingSevkiyat, run]);
 
   const handleSilSevkiyat = async (id) => {
-    if (!window.confirm('Bu sevkiyat silinsin mi?')) return;
+    if (!window.confirm('Bu sevkiyat silinsin mi? Stok geri eklenecektir.')) return;
     try {
       await run('silGiden', { id });
     } catch (e) {
@@ -91,7 +94,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
 
   const handleBulkAction = async (action) => {
     if (selectedRows.length === 0) return;
-    const ids = selectedRows.map(r => r.id);
+    const ids = selectedRows.map((r) => r.id);
     if (action === 'sil') {
       if (!window.confirm(`${ids.length} sevkiyat silinsin mi?`)) return;
       try {
@@ -108,14 +111,13 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
       <PageHeader
         title="Giden Mallar"
         subtitle="Sevkiyat listesi ve çoklu depo sevkiyat oluşturma"
+        searchPlaceholder="Depo, ürün kodu veya renk ara..."
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
         actions={[
           { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
           { label: 'Yeni Sevkiyat', onClick: handleNewSevkiyat, variant: 'primary', icon: 'truck', shortcut: 'N S' },
         ]}
-        search={{
-          placeholder: 'Araç, depo, ürün veya not ara...',
-          onChange: () => {},
-        }}
         tabs={[
           { id: 'table', label: 'Tablo', icon: 'table', count: sevkiyatlar.length },
           { id: 'cards', label: 'Depo Bazlı', icon: 'grid', count: sevkiyatByDepo.length },
@@ -125,7 +127,6 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* Summary Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
           <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Sevkiyat</p>
@@ -136,12 +137,12 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
             <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{stats.toplamSeri}</p>
           </div>
           <div className="card p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Tam Çuval</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Çuval Adedi</p>
             <p className="mt-1 text-2xl font-semibold text-accent tabular-nums">{stats.toplamCuval}</p>
           </div>
           <div className="card p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Bekleyen</p>
-            <p className="mt-1 text-2xl font-semibold text-warning tabular-nums">{stats.bekleyen}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Stoktan Düşen</p>
+            <p className="mt-1 text-2xl font-semibold text-success tabular-nums">{stats.stoktanDusen}</p>
           </div>
         </div>
 
@@ -154,7 +155,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
               {selectedRows.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-ink-muted">{selectedRows.length} seçili</span>
-                  <button onClick={() => handleBulkAction('sil')} className="btn-ghost btn-sm text-danger hover:text-danger hover:bg-danger-soft">
+                  <button onClick={() => handleBulkAction('sil')} className="btn-ghost btn-sm text-danger hover:bg-danger-soft">
                     Seçili Sil
                   </button>
                   <button onClick={() => setSelectedRows([])} className="btn-ghost btn-sm">Temizle</button>
@@ -164,56 +165,75 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
             <DataTable
               data={sevkiyatlar}
               columns={[
-                { key: 'select', header: '', width: '40px', render: (_, row) => (
-                  <input
-                    type="checkbox"
-                    checked={selectedRows.some(s => s.id === row.id)}
-                    onChange={(e) => {
-                      if (e.target.checked) setSelectedRows(prev => [...prev, row]);
-                      else setSelectedRows(prev => prev.filter(s => s.id !== row.id));
-                    }}
-                    className="rounded border-border"
-                  />
-                )},
+                {
+                  key: 'select',
+                  header: '',
+                  width: '40px',
+                  render: (_, row) => (
+                    <input
+                      type="checkbox"
+                      checked={selectedRows.some((s) => s.id === row.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) setSelectedRows((prev) => [...prev, row]);
+                        else setSelectedRows((prev) => prev.filter((s) => s.id !== row.id));
+                      }}
+                      className="rounded border-border"
+                    />
+                  ),
+                },
                 { key: 'tarih', header: 'Tarih', className: 'font-medium min-w-[110px] whitespace-nowrap' },
                 { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
                 {
-                  key: 'durum',
-                  header: 'Durum',
-                  className: 'min-w-[110px]',
-                  render: (v) => <DurumBadge durum={v} size="sm" />,
+                  key: 'stok',
+                  header: 'Kaynak',
+                  className: 'min-w-[100px]',
+                  render: (v) => (
+                    <Badge variant={Number(v) === 1 ? 'success' : 'neutral'} size="sm">
+                      {Number(v) === 1 ? 'Stoktan' : 'Manuel'}
+                    </Badge>
+                  ),
                 },
-                { key: 'arac', header: 'Araç', className: 'min-w-[120px] font-mono text-sm' },
-                { key: 'depo', header: 'Depo', className: 'min-w-[140px]' },
-                { key: 'urun', header: 'Ürün', className: 'min-w-[120px] font-semibold' },
-                { key: 'renk', header: 'Renk', className: 'min-w-[80px]' },
+                {
+                  key: 'depo',
+                  header: 'Depo',
+                  className: 'min-w-[130px]',
+                  render: (v) => <Badge variant="depo" size="sm">{v}</Badge>,
+                },
+                { key: 'urun', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
+                {
+                  key: 'renk',
+                  header: 'Renk',
+                  className: 'min-w-[90px]',
+                  render: (v) => v && v !== '-' ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                      style={{ background: swatch(v).bg, color: swatch(v).fg }}
+                    >
+                      {v}
+                    </span>
+                  ) : '-',
+                },
                 {
                   key: 'toplamSeri',
                   header: 'Seri',
-                  className: 'tabular-nums text-right min-w-[80px] font-medium',
+                  className: 'tabular-nums text-right min-w-[80px] font-medium text-primary',
                 },
                 {
                   key: 'cuval',
                   header: 'Çuval',
                   className: 'tabular-nums text-right min-w-[70px]',
                 },
-                {
-                  key: 'kismi',
-                  header: 'Kısmi',
-                  className: 'tabular-nums text-right min-w-[70px] text-warning',
-                  render: (v) => v > 0 ? <span className="font-medium">{v}</span> : '-',
-                },
-                { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
+                { key: 'ozet', header: 'Detay / Özet', className: 'min-w-[160px] text-ink-muted text-xs' },
                 {
                   key: 'actions',
-                  header: '',
+                  header: 'İşlemler',
                   width: '100px',
                   render: (_, row) => (
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => handleEditSevkiyat(row)}
                         className="p-1.5 rounded-lg text-ink-muted hover:bg-surface hover:text-primary transition-colors focus-ring"
-                        aria-label={`${row.id} düzenle`}
+                        aria-label={`${row.urun} düzenle`}
                       >
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -222,7 +242,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                       <button
                         onClick={() => handleSilSevkiyat(row.id)}
                         className="p-1.5 rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger transition-colors focus-ring"
-                        aria-label={`${row.id} sil`}
+                        aria-label={`${row.urun} sil`}
                       >
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -235,14 +255,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
               pageSize={15}
               sortable
               filterable
-              selectable
-              selectedRows={selectedRows}
-              onSelectionChange={setSelectedRows}
-              striped
-              hoverable
               emptyMessage="Sevkiyat kaydı yok"
-              virtualized
-              rowHeight={52}
             />
           </section>
         ) : (
@@ -253,17 +266,15 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                 {sevkiyatByDepo.map((group) => (
                   <article key={group.depo} className="card overflow-hidden">
                     <header className="px-5 py-4 border-b border-border bg-surface/50">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                            </svg>
-                          </div>
-                          <div>
-                            <h3 className="font-semibold text-ink">{group.depo}</h3>
-                            <p className="text-sm text-ink-muted">{group.items.length} sevkiyat · {group.toplamSeri} seri · {group.toplamCuval} çuval</p>
-                          </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                          </svg>
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-ink">{group.depo}</h3>
+                          <p className="text-sm text-ink-muted">{group.items.length} sevkiyat · {group.toplamSeri} seri · {group.toplamCuval} çuval</p>
                         </div>
                       </div>
                     </header>
@@ -271,23 +282,23 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                       {group.items.map((s) => (
                         <div key={s.id} className="px-5 py-3 hover:bg-surface/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-3">
                           <div className="flex items-center gap-3 flex-1 min-w-0">
-                            <DurumBadge durum={s.durum} size="sm" />
+                            <Badge variant={Number(s.stok) === 1 ? 'success' : 'neutral'} size="sm">
+                              {Number(s.stok) === 1 ? 'Stoktan' : 'Manuel'}
+                            </Badge>
                             <div className="min-w-0">
                               <p className="font-medium text-ink truncate">{s.urun} <span className="font-normal text-ink-muted">({s.renk})</span></p>
-                              <p className="text-sm text-ink-muted">{s.tarih} {s.saat} · {s.arac || 'Araçsız'}</p>
+                              <p className="text-sm text-ink-muted">{s.tarih} {s.saat} {s.ozet ? `· ${s.ozet}` : ''}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-4 text-sm shrink-0">
                             <span className="font-medium tabular-nums text-primary">{s.toplamSeri} seri</span>
                             <span className="tabular-nums text-ink-muted">{s.cuval} çv</span>
-                            {s.kismi > 0 && <span className="tabular-nums text-warning">{s.kismi} kısmi</span>}
-                            {s.not && <span className="text-ink-muted truncate max-w-[200px]">{s.not}</span>}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               onClick={() => handleEditSevkiyat(s)}
                               className="p-1.5 rounded-lg text-ink-muted hover:bg-surface hover:text-primary transition-colors"
-                              aria-label={`${s.id} düzenle`}
+                              aria-label={`${s.urun} düzenle`}
                             >
                               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -296,7 +307,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                             <button
                               onClick={() => handleSilSevkiyat(s.id)}
                               className="p-1.5 rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger transition-colors"
-                              aria-label={`${s.id} sil`}
+                              aria-label={`${s.urun} sil`}
                             >
                               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -315,7 +326,6 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
           </section>
         )}
 
-        {/* Sevkiyat Form SlideOver */}
         <SevkiyatForm
           isOpen={sevkiyatFormOpen}
           onClose={() => { setSevkiyatFormOpen(false); setEditingSevkiyat(null); }}

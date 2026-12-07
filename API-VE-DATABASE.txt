@@ -1,0 +1,512 @@
+================================================================================
+  TRİKO TEKSTİL v1 — BACKEND API KILAVUZU + VERİTABANI HARİTASI
+  Her ekranın hangi endpoint'e gittiği, yanıtta hangi alanların geldiği ve
+  bunların veritabanında hangi tablo/sütunlardan üretildiği.
+  Tarih: 07.12.2026
+================================================================================
+
+NASIL OKUNUR
+  Bu dosya 3 ana bölümden oluşur:
+   BÖLÜM 1 → Veritabanı şeması: tüm tablolar, sütunları ve açıklamaları
+              (SQLite dosyası: server/src/db.js'ten DB_PATH ya da varsayılan
+               olarak <veri klasörü>/triko.db — node:sqlite kullanılıyor).
+   BÖLÜM 2 → Ekran ekran API haritası: arayüzdeki her bölüm
+              (Stok özeti, Depo bazlı stok, Ürün detayı, Giden mallar,
+               Çuvallar, Bitenler, Gelen, Rapor, Görevler, Fasoncu,
+               Kullanıcılar, Mesajlar, Yedek ...) için:
+                 · çağrılan endpoint (HTTP metodu + URL)
+                 · yanıtın JSON alanları (tam şecil)
+                 · "veritaban kodları": bu verinin geldiği tablo.sütun
+   BÖLÜM 3 → İstek gövdesi (request body) referansı: yazma/iletişim
+              yapan endpoint'lerin beklediği alanlar.
+
+  Not: "hesaplanan" işaretli alanlar hiçbir sütunda saklanmaz; sunucu
+        tablolardan anlık hesaplar (özellikle seri/eksik/depo dağılımı).
+
+
+================================================================================
+BÖLÜM 1 — VERİTABANI TABLOLARI VE SÜTUNLARI
+================================================================================
+
+--- TEMEL TABLOLAR (server/src/db.js oluşturur) -------------------------------
+
+[cuvallar]  Çuvallar — stokun ana tablosu
+  id           TEXT PK         (uid ile üretilir, "c_..." gibi)
+  kod          TEXT            ürün kodu (urunler.kod ile eşleşir, NOCASE)
+  renk         TEXT            ana renk (etiket amaçlı; gerçek parçalar altındadır)
+  cuval_ici    INTEGER         çuvalların dolu sayacı (kaç seri içerir)
+  seriler      TEXT (JSON)     tam çuval serileri, örn. "S,M,L,XL,S,M"
+  durum        TEXT DEFAULT 'acik'   ('acik' / 'kapali')
+  olusturma    TEXT ISO        giriş zamanı (raporda "girilen" filtresi bu)
+  guncelleme   TEXT ISO
+  parcalar     TEXT (JSON)     [{renk, seri}] — çuvalın içindeki parçalar
+  depo_id      INTEGER DEFAULT 1   depolar.id'ye referans
+
+[giden]  Giden mallar (sevkiyat) ana kayıtları
+  id           TEXT PK
+  kod          TEXT            NOCASE eşleşme indeksi var
+  renk         TEXT
+  cuval_adedi  INTEGER         bu sevkiyat kaç çuvalı düşürdü
+  seri         INTEGER         çıkan seri sayısı
+  tarih        TEXT ISO
+  cuval_ici    INTEGER         düşürülen çuvalın dolu kapasitesi (stok hesabı)
+  stok         INTEGER 0/1     1 = stoktan düşüldü, 0 = manuel (depo dışında)
+  depo_id      INTEGER         çöküşün hangi depodan yapıldığı
+
+[giden_kalemler]  Giden sevkiyatının boyut kırılımı (isteyerek çok boyutlu çıkış)
+  giden_id     TEXT            giden.id
+  boyut        TEXT/INT        çuval boyutu (kaç'lı çuvallar)
+  cuval_ici    INTEGER         o boyutun dolu kapasitesi
+  adet         INTEGER         kaç adet bu boy çuval
+  stok         INTEGER 0/1     stoktan mı, manuel mi
+
+[hareketler]  İşlem geçmişi (son 15 kayıt listelenir)
+  id           INTEGER autoincrement
+  tur          TEXT            'gitti' / 'girdi' / 'geri alındı' / 'düzenlendi' ...
+  kod          TEXT
+  renk         TEXT
+  aciklama     TEXT
+  tarih        TEXT ISO
+  kullanici    TEXT            işlemin kaynağı
+
+[snapshots]  Yedek anlık görüntüleri (yedek.js)
+  id           INTEGER
+  aciklama     TEXT
+  tarih        TEXT
+  data         TEXT (JSON)     tablo içeriklerinin yedek kopyası
+
+[users]  Kullanıcılar
+  id           TEXT PK
+  ad           TEXT            gösterilen isim
+  kullanici    TEXT UNIQUE     giriş adı
+  sifre        TEXT            hash (sifreHash)
+  rol          TEXT            'yonetici' / 'fasoncu' / 'muhasebe'
+  aktif        INTEGER DEFAULT 1
+  olusturma    TEXT
+  sifre_degistir INTEGER      1 = zorunlu şifre değişimi bekliyor
+
+[oturumlar]  Oturum tokenları
+  token        TEXT
+  kullanici_id TEXT            users.id
+  tarih        TEXT
+
+[depolar]  Depolar
+  id           INTEGER autoincrement
+  ad           TEXT
+  sira         INTEGER        (varsayılan: Ana depo, Otopark 1, Otopark 2, Alt depo)
+
+[urunler]  Ürün kataloğu (kod → ad eşlemesi; stok özeti "ürün adı" buradan)
+  kod          TEXT PK
+  ad           TEXT
+
+INDEXLER: idx_cuval_kod (cuvallar.kod, NOCASE), idx_giden_kod (giden.kod, NOCASE)
+
+--- YÜKLENİRKEN OLUŞTURULAN EK TABLOLAR (route dosyalarının içinde) ----------
+
+[gorevler]  (routes/gorevler.js — Muhasebe → Yönetici talimatları)
+  id           TEXT PK
+  tarih        TEXT
+  hedef_depo_id TEXT
+  hedef_ad     TEXT
+  durum        TEXT DEFAULT 'bekliyor'
+               ('bekliyor'/'onaylandi'/'reddedildi'/'gonderildi'/'tamamlandi'/'iptal')
+  not_metni    TEXT
+  red_nedeni   TEXT
+  olusturan_ad TEXT
+  olusturma, guncelleme TEXT
+
+[gorev_kalemler]
+  id           TEXT PK
+  gorev_id     TEXT
+  tur          TEXT            'stok' / 'manuel'
+  kod, renk    TEXT
+  kaynak_depo_id TEXT
+  istenen      INTEGER
+  gonderilen   INTEGER DEFAULT 0
+
+[ayarlar]  (routes/fasoncu.js)
+  anahtar      TEXT PK
+  deger        TEXT           (örn. "depo-konum")
+
+[gelen_mal]  Gelen mallar (fasoncudan depoya girişler)
+  id           TEXT PK
+  gonder_id    TEXT            gönderen kullanıcı (fasoncu)
+  gonder_ad    TEXT
+  durum        TEXT DEFAULT 'bekliyor'
+               ('bekliyor'/'onaylandi'/'fasonda'/'reddedildi'/'girildi')
+  not_metni    TEXT
+  tarih, onay_tarih TEXT
+
+[gelen_mal_kalem]
+  id, gelen_id, sira, urun_ad, urun_kod, renk, cuval, toplam_seri
+
+[fasoncu_bildirim]
+  id, alici_id, metin, tur, ref_id, okundu DEFAULT 0, tarih
+
+[fasoncu_rota]
+  id, fasoncu_id, ad, duraklar (JSON), durum DEFAULT 'aktif'
+  son_ziyaret_gun, soru_gun, alindi_gun, cikis_gun, tarih
+
+[fason_islem]  Fasoncu depo alım/teslim işlemleri
+  id, tip ('alim'/'teslim'), durum DEFAULT 'bekliyor'
+  fasoncu_id, fasoncu_ad, depo_id, hedef_depo_id, hedef_dis,
+  not_metni, tarih, onay_tarih
+
+[fason_grup]  İşlemin ürün grubu
+  id, islem_id, sira, kod, cuval
+
+[fason_grup_parca]  Grubun renk/seri parçaları
+  id, grup_id, sira, renk, seri
+
+[mesajlar]  (routes/mesajlar.js)
+  id, tur ('mesaj'/'giden'/'sifre'), gonderen_id, gonderen_ad,
+  alici_id, alici_rol, ref_gun, icerik, tarih
+
+[mesaj_okundu]  (mesaj_id, kullanici_id) PK ikili — okunma takibi
+
+[sifre_talepleri]  (routes/sifre.js)
+  id, kullanici_id (UNIQUE, users'a CASCADE), sifre (hash), tarih
+
+
+================================================================================
+BÖLÜM 2 — EKRAN EKRAN API HARİTASI
+================================================================================
+
+--- (A) STOK ÖZETİ — "Ürün Grupları" (yonetici → StokOzetiNew.jsx) ---------
+
+ENDPOINT:  GET /api/stok?q=<arama>          (route: server/src/routes/stok.js)
+
+YANIT ŞEKLİ (tam):
+  {
+    depolar:  [ {id, ad} ],
+    totals:   { cuval, kismi, seri, eksik },
+    groups:   [
+      {
+        kod, ad,
+        cuval, kismi, seri, eksik,
+        depoSeri: { "<depoId>": seriToplam },
+        renks: [
+          { renk, cuval, kismi, seri, eksik, depoSeri: { "<depoId>": seri } }
+        ]
+      }
+    ]
+  }
+
+SÜTUN KAYNAKLARI (veritaban kodları):
+  groups[].kod        ← cuvallar.kod            (NOCASE eşleşme)
+  groups[].ad         ← urunler.ad             (urunler.kod = cuvallar.kod JOIN)
+  groups[].seri       ← HESAPLANIR            cuvallar.seriler + cuvallar.parcalar
+                                          toplamı (seri sayısı = seri adedi)
+  groups[].cuval      ← HESAPLANIR            dolu çuval adeti (seriler dolu)
+  groups[].kismi      ← HESAPLANIR            parçalı (kismikalan) çuval adeti
+  groups[].eksik      ← HESAPLANIR            eksik seri toplamı
+  groups[].depoSeri   ← HESAPLANIR            cuvallar.depo_id'ye göre gruplama
+  renks[].*           ← HESAPLANIR            parçalı parçalar (parcalar JSON)
+  depolar[]           ← depolar.tablo (id, ad)
+
+  YANITTA GELMEYEN BİR ŞEY: veri "groups" olarak adlandırılmıştır.
+  "Ürün grupları veri gelmiyor" şikâyeti büyük olasılıkla bu JSON şecili
+  (groups[].renks[] iç içe dizi vs. map) ile sayfanın beklediği şecilin
+  uyuşmamasıdır; sunucu tarafı sağlamdır, boş veri değildir.
+
+--- (B) ÇUVALLAR — Çuval Listesi (CuvalListeNew.jsx) ------------------------
+
+ENDPOINT:  GET /api/cuvallar?q=&durum=&depo=
+YANIT:  [ toCuval(...) ]  dizisi, her satır:
+  { id, kod, ad, renk, depoId, cuvalIci, durum, olusturma, guncelleme,
+    seriler: ["S","M",...], stats: { seri, tam, eksik },
+    kismi, parcalar: [{renk, seri}], etiket }
+
+SÜTUN KAYNAKLARI:
+  id, kod, renk, cuval_ici, durum, olusturma, guncelleme, seriler, parcalar
+      ← cuvallar.tablosundan birebir
+  ad      ← urunler.ad (kod ile JOIN; yoksa boş)
+  depoId  ← cuvallar.depo_id
+  stats.{seri,tam,eksik} ← HESAPLANIR (seriler dizisinden)
+  kismi   ← HESAPLANIR (eksik varsa 1)
+  etiket  ← HESAPLANIR (kod + renk + depo adı özet)
+
+YAZMA ENDPOINT'LERİ (aynı dosya):
+  POST /api/cuvallar            yeni çuval (giriş)
+  PUT  /api/cuvallar/:id        çuval düzenle / depo taşı
+  POST /api/cuvallar/:id/durum  açık/kapalı toggle
+  POST /api/cuvallar/toplu-duzelt  toplu düzeltme
+  DELETE /api/cuvallar/:id      sil (giden geçmişi dokunulmaz)
+  → Hepsinin yan etkisi cuvallar + hareketler (logH) tablolardır.
+
+--- (C) GİDEN MALLAR (GidenMallarNew.jsx) -----------------------------------
+
+ENDPOINT:  GET /api/giden?q=
+YANIT:  [ ...giden satırı, ek alanlar ]:
+  { id, kod, renk, cuvalAdedi, seri, tarih, cuvalIci, stok (0/1),
+    depo,  kalemler: [{boyut, cuvalIci, adet, stok}], ozet }
+
+SÜTUN KAYNAKLARI:
+  id, kod, renk, seri, tarih, cuval_ici, stok, depo_id  ← giden.tablosu
+  cuvalAdedi       ← giden.cuval_adedi
+  depo             ← depolar.ad (depo_id JOIN)
+  kalemler[]       ← giden_kalemler.tablosu (giden_id üzerinden)
+  ozet             ← HESAPLANIR ("N×boyut'li" özet metni)
+
+  "Giden mallar toplam verileri": UI'da görünen seri/toplam bu listeden
+  client tarafında toplanır; sunucu ayrıca /api/rapor üzerinden gün bazlı
+  toplam verir (aşağıda (G)).
+
+YAZMA:  POST /api/giden (sevkiyat + stok düşme)
+        PUT /api/giden/:id   (düzenle)
+        DELETE /api/giden/:id (sil + geri ekle)
+  → Etki: giden, giden_kalemler, cuvallar.seriler, hareketler, mesajlar
+    (muhasebe bildirim gidenBildirimi ile).
+
+--- (D) BİTENLER (BitenlerNew.jsx) ------------------------------------------
+
+ENDPOINT:  GET /api/biten?q=
+YANIT:  [ { kod, items: [ {kod, renk, seri, cuval, son} ] } ]
+
+SÜTUN KAYNAKLARI:
+  Giden toplam (seri, cuval, son tarih) ← giden.tablosu kod|renk bazlı GROUP BY
+  "Biten" olması ← HESAPLANIR: giden toplamı > 0 VE cuvallar'da o kod|renk
+                   için kalan seri === 0  (stokkesim.stokSeriByRenk)
+
+--- (E) GELEN MALLAR (GelenMallarNew.jsx) ------------------------------------
+
+ENDPOINT'LER (routes/fasoncu.js):
+  GET  /api/gelen-mallar                  (yonetici, bekleyen/son 100)
+  POST /api/gelen-mallar/:id/onay         (onayla)
+  POST /api/gelen-mallar/:id/reddet       {not}
+  POST /api/gelen-mallar/:id/girildi      (fasoncu teslim aldı)
+  GET  /api/fasoncu/gelen-mallar          (fasoncunun kendi listesi)
+  POST /api/fasoncu/gelen-mallar          (fasoncu yeni kayıt)
+  POST /api/fasoncu/gelen-mallar/:id/basla (onaylandi → fasonda)
+
+SÜTUN KAYNAKLARI:
+  gelen_mal:    id, gonder_id, gonder_ad, durum, not_metni, tarih, onay_tarih
+  gelen_mal_kalem: id, gelen_id, sira, urun_ad, urun_kod, renk, cuval, toplam_seri
+
+  Görev (talimat) kısmı ayrıca routes/gorevler.js üzerinden:
+  GET  /api/gorevler      → gorevDetay() şekli:
+      { id, tarih, hedefAd, hedefDepoId, dis, durum, not, redNedeni,
+        olusturanAd, olusturma,
+        kalemler: [{id, tur, kod, renk, kaynakDepoId, kaynakDepo, istenen,
+                    gonderilen}],
+        toplamIstenen, toplamGonderilen }
+  POST /api/gorevler (muhasebe atar), POST /:id/kabul, /:id/reddet {neden},
+       POST /:id/gonder {satirlar}, POST /:id/iptal, DELETE /:id,
+       POST /api/gorevler/temizle
+  → Etki: gorevler, gorev_kalemler; gonder'da giden kayıtları + renktenDus
+    + hedef depo içerse geriEkle; manuel kalemler urunler'e kaydolur.
+
+--- (F) ÜRÜN KATALOGU / ÜRÜN ADI (stok özeti "ürün adı" sütunu) ------------
+
+ENDPOINT:  GET /api/urunler           → [{kod, ad}]
+          PUT /api/urun/:kod         {kod, ad}   (isim değişikliği)
+          DELETE /api/urun/:kod      (grup silme: yalnız çuvallar silinir,
+                                       giden geçmişi korunur)
+
+SÜTUN KAYNAKLARI:  urunler.kod (PK), urunler.ad
+  PUT → cuvallar.kod, giden.kod, urunler.kod üç tabloyu da günceller
+       (isim çakışması engellenir).
+
+--- (G) DEPO BAZLI STOK — TOPLAM VERİLER (Muhasebe "Özet" / rapor) ---------
+
+ENDPOINT:  GET /api/ozet            (routes/rapor.js)
+YANIT:  { tarih, depolar: [ { depo, cuval, seri, urunler: [
+            { kod, ad, cuvalIci, cuval, seri, renks: [{renk, seri}] } ] } ] }
+
+SÜTUN KAYNAKLARI:
+  depo (ad)        ← depolar.ad
+  cuval, seri      ← HESAPLANIR (cuvallar tablosu depo_id'ye göre sayım)
+  urunler[].*      ← HESAPLANIR (cuvallar kod|cuval_ici + parçalı renkler)
+  renks[]          ← HESAPLANIR (parçalı renk bazlı seri toplam)
+
+  Bu, "Depo bazlı stok kısmındaki toplam veriler" istediğiniz veridir.
+
+ENDPOINT:  GET /api/rapor?tarih=YYYY-MM-DD   (gün sonu raporu)
+YANIT:  { tarih,
+         girilen: [{kod, etiket, cuvalIci, seri, saat}],
+         giden:   [{kod, renk, seri, cuval, ozet, saat}],
+         kalan:   [{kod, renk, seri}],
+         toplam:  { girilenSeri, gidenSeri, kalanSeri } }
+
+SÜTUN KAYNAKLARI:
+  girilen ← cuvallar (olusturma alanı gün aralığına göre) + toCuval
+  giden   ← giden.tarih aralığı + giden_kalemler (ozet)
+  kalan   ← HESAPLANIR (cuvallar seriler/parcalar anlık toplam)
+  toplam  ← HESAPLANIR (yukarıdaki üç dizinin seri toplamları)
+
+--- (H) ÜYARI (düşük stok / hareketsiz) -------------------------------------
+
+ENDPOINT:  GET /api/uyari?esik=10&gun=14
+YANIT:  { esik, gun,
+          dusuk:      [{kod, renk, seri}],
+          hareketsiz: [{kod, renk, seri, sonCikis}] }
+
+SÜTUN KAYNAKLARI:
+  dusuk      ← cuvallar (seri toplamı ≤ esik)
+  sonCikis   ← giden (kod|renk bazlı MAX(tarih))
+  stokOzeti  ← HESAPLANIR (cuvallar seriler/parçalar)
+
+--- (I) HAREKETLER (Muhasebe "Hareketler") ----------------------------------
+
+ENDPOINT:  GET /api/hareketler    → son 15 hareketler satırı (id, tur, kod,
+               renk, aciklama, tarih, kullanici)
+          DELETE /api/hareketler  → tüm hareketleri temizler
+
+SÜTUN KAYNAKLARI:  hareketler.tablosu (birebir)
+
+--- (J) KULLANICILAR (KullanicilarNew.jsx) + OTURUM ------------------------
+
+ENDPOINT'LER (routes/kullanicilar.js):
+  GET    /api/ben               → {durum:'kurulum'|'oturum', kullanici} / 401
+  POST   /api/kurulum           → ilk kullanıcı (yonetici), 201 {kullanici}
+  POST   /api/giris             {kullanici, sifre} → {kullanici} / 401
+  POST   /api/cikis             → {ok:true}
+  POST   /api/hesap             {mevcutSifre, ad?, kullanici?, yeniSifre?}
+  GET    /api/kullanicilar      → [{id, ad, kullanici, rol, aktif}]
+  POST   /api/kullanicilar      → oluştur (sifreDegistir:true) 201
+  PUT    /api/kullanicilar/:id  {ad?, kullanici?, rol?, aktif?, sifre?}
+  DELETE /api/kullanicilar/:id
+
+SÜTUN KAYNAKLARI:  users (id, ad, kullanici, rol, aktif) + oturumlar
+  sifre alanı kullanıcıya asla dönmez (kullanici objesinde
+  sifreDegistir:false / :true yollanır, şifre gömülmez).
+
+ŞİFRE TALEPLERİ (routes/sifre.js):
+  POST /api/sifre-talebi        {kullanici, yeniSifre}
+  GET  /api/sifre-talepleri     → [{id, tarih, ad, kullanici}]
+  POST /api/sifre-talepleri/:id/onayla  (yeni şifre aktif, oturum kapanır)
+  POST /api/sifre-talepleri/:id/reddet
+  → sifre_talepleri tablosu (sifre hash olarak saklanır, gösterilmez).
+
+--- (K) DEPOLAR -------------------------------------------------------------
+
+ENDPOINT'LER (routes/depolar.js):
+  GET    /api/depolar           → [{id, ad, sira}]
+  POST   /api/depolar           {ad}
+  PUT    /api/depolar/:id      {ad}
+  DELETE /api/depolar/:id       (en az 1 depo kalmalı, çuval/fason olmamalı)
+
+SÜTUN KAYNAKLARI:  depolar (id, ad, sira)
+
+--- (L) MESAJLAR (depo içi pano) ------------------------------------------
+
+ENDPOINT'LER (routes/mesajlar.js):
+  GET    /api/mesajlar          → { liste: [...], okunmamis: sayı }
+  POST   /api/mesajlar          {icerik, aliciId?}
+  POST   /api/mesajlar/hepsini-okundu
+  GET    /api/mesaj-alicilar    → aktif kullanıcılar (kendisi hariç)
+
+SÜTUN KAYNAKLARI:  mesajlar + mesaj_okundu (okundu takibi)
+  Giden kaydı girilince muhasebe rolüne otomatik bildirim düşer
+  (gidenBildirimi, tur='giden').
+
+--- (M) TOAST / BİLDİRİM (canlı güncelleme) --------------------------------
+
+ENDPOINT:  GET /api/toast?since=<ISO>   → [{id, baslik, metin, tarih}]
+           (lib/toast.js bellek içi kayıt, sunucu yeniden başlatınca sıfırlanır)
+
+PUSH (lib/push.js, VAPID):
+  GET  /api/push/anahtar       → {anahtar}
+  POST /api/push/abone         (cihaz aboneliği kaydet)
+  POST /api/push/abone-sil
+
+--- (N) YEDEK / GERİ AL -----------------------------------------------------
+
+ENDPOINT'LER (routes/yedek.js + yedek.js):
+  GET    /api/yedek            → yedek listesi (snapshots + dosya yedekler)
+  POST   /api/yedek            → yedek al (201 {ad})
+  POST   /api/yedek/geri-yukle
+  GET    /api/geri-al          → geri al durumu
+  POST   /api/geri-al          → son işlemin etkisini geri al
+
+SÜTUN KAYNAKLARI:  snapshots (yedek içeriği) + yedek dosyaları;
+  geriAl() tablolardaki son değişiklikleri tersine uygular.
+
+--- (O) FASONCU PANELİ (FasoncuPanelNew.jsx; tab: bildirimler/rotasyonlar/konum)
+
+BİLDİRİMLER:
+  GET  /api/fasoncu/bildirimler  (son 30) → [{id, metin, tur, refId, okundu, tarih}]
+  POST /api/fasoncu/bildirimler/okundu
+  → fasoncu_bildirim.tablosu
+
+ROTASYONLAR:
+  GET    /api/fasoncu/rotalar          → rotaSatir[]:
+           {id, ad, duraklar, durum, sonZiyaretGun, soruGun, alindiGun, cikisGun}
+  POST   /api/fasoncu/rotalar          {ad, duraklar}
+  PUT    /api/fasoncu/rotalar/:id
+  DELETE /api/fasoncu/rotalar/:id
+  POST   /api/fasoncu/rotalar/:id/ziyaret
+  POST   /api/fasoncu/rotalar/:id/alindi   {evet}
+  POST   /api/fasoncu/rotalar/:id/cikis    {evet}
+  POST   /api/fasoncu/rotalar/:id/aktif
+  → fasoncu_rota.tablosu
+
+KONUM:
+  GET/PUT /api/konum/depo          → ayarlar.tablosu ("depo-konum")
+  GET/POST /api/konum/fasoncu      → bellek içi sonKonum (kalıcı değil)
+
+DEPO-STOK (fasoncunun bakacağı):
+  GET  /api/fasoncu/depolar        → [{id, ad}]  (depolar)
+  GET  /api/fasoncu/depo-stok?depoId=  →
+           { kodlar: [{kod, ad, cuvalIci, renkler: [{renk, seri}]}] }
+           ← HESAPLANIR (cuvallar, depo_id'ye göre)
+
+İŞLEMLER (alım/teslim):
+  POST /api/fasoncu/islemler
+        { tip:'alim'|'teslim', depoId, not?,
+          gruplar:[{kod, cuval, parcalar:[{renk,seri}]}],
+          hedefDepoId?/hedefDis? }
+  GET    /api/fasoncu/islemler      (fasoncunun kendi 50'si)
+  DELETE /api/fasoncu/islemler/:id  (yalnızca bekliyor)
+  GET    /api/fason-islemler        (depo, 100, bekliyor önce)
+        islemSatir() şekli:
+        { id, tip, durum, depo, kaynak, hedef, hedefDis, not, fasoncuAd,
+          tarih,
+          kalemler:[{id, kod, urunAd, cuval, parcalar, cuvalIci, toplamSeri}] }
+  POST /api/fason-islemler/:id/onay
+        alım  → renktenDus (iç hedef ise karmaCuvalEkle)
+                hedef dış depo ise giden kaydı açılır
+        teslim → karmaCuvalEkle (çuvala ekle)
+  POST /api/fason-islemler/:id/reddet
+  → Etki: fason_islem, fason_grup, fason_grup_parca + cuvallar (seriler/parçalar)
+    + hedef dış depo ise giden.
+
+--- (P) MUHASEBE PANELİ (MuhasebePanelNew.jsx; tab: ozet/hareketler) -------
+  Hareketler sekmesi → GET /api/hareketler  (I)
+  Özet sekmesi      → GET /api/ozet         (G)
+  Görev yönetimi    → /api/gorevler*        (E, görev kısmı)
+  Şifre talepleri   → /api/sifre-talepleri* (J)
+
+
+================================================================================
+BÖLÜM 3 — EN SIK GÖRÜLEN İSTEK GÖVDELERİ (request body)
+================================================================================
+
+POST /api/cuvallar
+  { kod, ad?, depoId, cuvalIci, cuvalAdet, extra?: [[]],
+    parcalar?: [{renk, seri}] }
+
+POST /api/giden
+  { gruplar?: [{kod, depoId, satirlar:[{renk, seri, stok}]}] }
+  ya da tekil { kod, depoId, satirlar:[{renk, seri, stok}] }
+
+POST /api/gorevler
+  { tarih, not?, hedefAd/hedefDepoId,
+    kalemler:[{tur:'stok'|'manuel', ad?, kod, renk, kaynakDepoId, istenen}] }
+
+POST /api/fasoncu/gelen-mallar
+  { kalemler:[{urunAd, urunKod?, renk, cuval?, toplam?}] }   (maks 30 kalem)
+
+POST /api/fasoncu/islemler  →  (O) işlemlerdeki gövde
+
+POST /api/mesajlar          { icerik, aliciId? }
+POST /api/sifre-talebi      { kullanici, yeniSifre }
+POST /api/hesap             { mevcutSifre, ad?, kullanici?, yeniSifre? }
+
+================================================================================
+
+ÖZET:  "Ürün grupları veri gelmiyor" için pratik ipucu
+  Sunucu /api/stok endpoint'i sağlam; "groups" olarak döner. Sayfa
+  (StokOzetiNew.jsx / CuvalListeNew.jsx) data.stok?.groups okuyorsa
+  uyuşmazlık büyük olasılıkla bu JSON şecilidir (iç içe diziler vs.).
+  Boş veri değil; client tarafı şecil ile eşleştirilecektir (Adım 3).

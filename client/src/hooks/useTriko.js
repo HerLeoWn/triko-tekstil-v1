@@ -6,7 +6,7 @@ export const enc = encodeURIComponent;
 const BOS_VERI = {
   stok: null, cuvallar: [], giden: [], biten: [], hareket: [],
   yedekler: [], geriAl: null, uyari: null, kullanicilar: [],
-  depolar: [], urunler: [], gelen: [], gorevler: [], fason_hareketleri: [],
+  depolar: [], urunler: [], gelen: [], gorevler: [], fason_islemler: [],
 };
 
 const ARALIK = 5000;
@@ -20,7 +20,7 @@ export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, g
       const [
         stok, cuvallar, giden, biten, hareket,
         yedekler, geriAl, uyari, kullanicilar,
-        depolar, urunler, gorevler,
+        depolar, urunler, gelenMallar, gorevler, fasonIslemler,
       ] = await Promise.all([
         api.get(`/api/stok?q=${enc(q)}`).catch(() => null),
         api.get(`/api/cuvallar?q=${enc(q)}&durum=${enc(cuvalDurum)}`).catch(() => []),
@@ -33,17 +33,25 @@ export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, g
         yonetici ? api.get('/api/kullanicilar').catch(() => []) : Promise.resolve([]),
         api.get('/api/depolar').catch(() => []),
         api.get('/api/urunler').catch(() => []),
+        yonetici ? api.get('/api/gelen-mallar').catch(() => []) : Promise.resolve([]),
         api.get('/api/gorevler').catch(() => []),
+        yonetici ? api.get('/api/fason-islemler').catch(() => []) : Promise.resolve([]),
       ]);
-      const listeGorev = Array.isArray(gorevler) ? gorevler : [];
       setData({
-        stok, cuvallar, giden, biten, hareket,
-        yedekler, geriAl, uyari, kullanicilar,
+        stok,
+        cuvallar: Array.isArray(cuvallar) ? cuvallar : [],
+        giden: Array.isArray(giden) ? giden : [],
+        biten: Array.isArray(biten) ? biten : [],
+        hareket: Array.isArray(hareket) ? hareket : [],
+        yedekler: Array.isArray(yedekler) ? yedekler : [],
+        geriAl,
+        uyari,
+        kullanicilar: Array.isArray(kullanicilar) ? kullanicilar : [],
         depolar: Array.isArray(depolar) ? depolar : (stok?.depolar || []),
         urunler: Array.isArray(urunler) ? urunler : [],
-        gelen: listeGorev,
-        gorevler: listeGorev,
-        fason_hareketleri: listeGorev,
+        gelen: Array.isArray(gelenMallar) ? gelenMallar : [],
+        gorevler: Array.isArray(gorevler) ? gorevler : [],
+        fason_islemler: Array.isArray(fasonIslemler) ? fasonIslemler : [],
       });
       setCanli(true);
     } catch {
@@ -100,24 +108,19 @@ export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, g
           case 'geriAlBiten':
             await api.post('/api/geri-al', payload);
             break;
-          case 'silBiten':
-            await api.del(`/api/giden/${payload.id}`);
-            break;
 
           case 'onaylaGelen':
-            await api.post(`/api/gorevler/${payload.id}/kabul`);
+            await api.post(`/api/gelen-mallar/${payload.id}/onay`);
             break;
           case 'reddetGelen':
-            await api.post(`/api/gorevler/${payload.id}/reddet`, { neden: payload.sebep ?? '' });
+            await api.post(`/api/gelen-mallar/${payload.id}/reddet`, { not: payload.sebep ?? '' });
+            break;
+          case 'girildiGelen':
+            await api.post(`/api/gelen-mallar/${payload.id}/girildi`);
             break;
           case 'bildirGelenMal':
-            await api.post('/api/gorevler', payload);
+            await api.post('/api/fasoncu/gelen-mallar', payload);
             break;
-          case 'guncelleFasonHareket': {
-            const { id, ...rest } = payload;
-            await api.put(`/api/gorevler/${id}`, rest);
-            break;
-          }
 
           case 'ekleKullanici':
             await api.post('/api/kullanicilar', payload);
