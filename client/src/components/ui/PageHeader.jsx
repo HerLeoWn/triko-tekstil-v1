@@ -1,4 +1,5 @@
-import { Search, Filter, Plus, ChevronDown, X, LayoutGrid, Table } from 'lucide-react';
+import { Search, Filter, Plus, ChevronDown, X, LayoutGrid, Table, RefreshCw, Truck, UserPlus } from 'lucide-react';
+const ACTION_ICONS = { refresh: RefreshCw, plus: Plus, truck: Truck, "user-plus": UserPlus };
 import { useState, useRef, useEffect } from 'react';
 
 export default function PageHeader({
@@ -213,7 +214,7 @@ export default function PageHeader({
                 className={`${action.variant === 'ghost' ? 'btn-ghost' : action.variant === 'outline' ? 'btn-outline' : action.variant === 'danger' ? 'btn-danger' : 'btn'} ${action.size === 'sm' ? 'btn-sm' : action.size === 'lg' ? 'btn-lg' : ''}`}
                 aria-label={action.label}
               >
-                {action.icon && <action.icon className="h-4 w-4" aria-hidden="true" />}
+                {action.icon && (() => { const I = typeof action.icon === "string" ? ACTION_ICONS[action.icon] : action.icon; return I ? <I className="h-4 w-4" aria-hidden="true" /> : null; })()}
                 <span className="hidden sm:inline">{action.label}</span>
                 {action.badge && <span className="badge badge-primary">{action.badge}</span>}
               </button>

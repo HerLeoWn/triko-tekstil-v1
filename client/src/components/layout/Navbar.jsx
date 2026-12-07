@@ -1,5 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, PieChart, MapPin } from 'lucide-react';
+import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, PieChart, MapPin, List } from 'lucide-react';
+
+// Icon map: maps string names from App.jsx getRoleTabs to lucide-react components
+const ICON_MAP = {
+  box: LayoutDashboard,
+  package: Package,
+  truck: Truck,
+  'check-circle': CheckCircle,
+  download: PackageOpen,
+  users: Users,
+  bell: Bell,
+  'git-branch': GitBranch,
+  'map-pin': MapPin,
+  list: List,
+  'pie-chart': PieChart,
+};
 
 // Navigation items per role - matches the tabs from App.jsx
 const NAV_ITEMS = {
@@ -72,7 +87,10 @@ export default function Navbar({
     if (mobileOpen) setMobileOpen(false);
   };
 
-  const Icon = ({ icon: Comp }) => Comp ? <Comp className="h-5 w-5 shrink-0" aria-hidden="true" /> : null;
+  const Icon = ({ icon }) => {
+    const Component = typeof icon === "string" ? ICON_MAP[icon] : icon;
+    return Component ? <Component className="h-5 w-5 shrink-0" aria-hidden="true" /> : null;
+  };
 
   return (
     <>
@@ -128,12 +146,9 @@ export default function Navbar({
                 key={item.key}
                 onClick={() => handleNavClick(item)}
                 className={`
-                  flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-fast
-                  focus-ring
-                  ${active
-                    ? 'bg-primary-soft text-primary'
-                    : 'text-ink-muted hover:bg-surface hover:text-ink'}
-                  ${collapsed ? 'justify-center' : 'justify-start'}
+                  flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-all duration-fast focus-ring
+                  ${active ? 'bg-primary-soft text-primary' : 'text-ink-muted hover:bg-surface hover:text-ink'}
+                  ${collapsed ? 'justify-center items-center' : 'justify-start'}
                 `}
                 title={collapsed ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}

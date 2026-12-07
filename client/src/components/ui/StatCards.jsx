@@ -12,15 +12,14 @@ export function StatCards({ cards, className = '', columns = 4 }) {
 
   return (
     <div className={`grid gap-4 ${colClasses[columns] || colClasses[4]} ${className}`} role="list" aria-label="İstatistik kartları">
-      {cards.map((card, index) => (
-        <StatCard key={card.key || index} {...card} />
+      {cards.map(({ key, ...rest }, index) => (
+        <StatCard key={key || index} {...rest} />
       ))}
     </div>
   );
 }
 
 function StatCard({
-  key: cardKey,
   title,
   value,
   subtitle,
@@ -92,9 +91,7 @@ function StatCard({
         </div>
         {icon && (
           <div className={`flex h-11 w-11 items-center justify-center rounded-xl shrink-0 ${iconBgClasses[iconBg] || iconBgClasses.primary}`}>
-            {typeof icon === 'function' ? (
-              <icon className={`h-5 w-5 ${iconColorClasses[iconColor] || iconColorClasses.primary}`} aria-hidden="true" />
-            ) : (
+            {typeof icon === 'function' ? (() => { const IconComp = icon; return <IconComp className={`h-5 w-5 ${iconColorClasses[iconColor] || iconColorClasses.primary}`} aria-hidden="true" />; })() : (
               <span className={`text-2xl ${iconColorClasses[iconColor] || iconColorClasses.primary}`}>{icon}</span>
             )}
           </div>
