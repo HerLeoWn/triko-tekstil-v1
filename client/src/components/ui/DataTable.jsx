@@ -174,7 +174,7 @@ export default function DataTable({
         style={column.getSize().width ? { width: column.getSize().width } : undefined}
       >
         <div className="flex items-center gap-1.5">
-          {flexRender(column.columnDef.header, column.getContext())}
+          {flexRender(column.columnDef.header, header.getContext())}
           {canSort && (
             <span className="inline-flex">
               {column.getIsSorted() === 'asc' ? (
