@@ -307,7 +307,21 @@ function KullanicilarSayfa({ kullanici, onCikis, refresh }) {
             </div>
           }
         >
-          <form id="kullanici-form" className="space-y-4">
+          <form id="kullanici-form" className="space-y-4" onSubmit={(e) => {
+    e.preventDefault();
+    const payload = {
+      ad: document.getElementById("kullanici-ad").value.trim(),
+      kullanici: document.getElementById("kullanici-email").value.trim(),
+      email: document.getElementById("kullanici-email").value.trim(),
+      rol: document.getElementById("kullanici-rol").value,
+      depoId: document.getElementById("kullanici-depo").value || null,
+    };
+    const sifreEl = document.getElementById("kullanici-sifre");
+    if (sifreEl) payload.sifre = sifreEl.value;
+    const aktifEl = document.getElementById("kullanici-aktif");
+    if (aktifEl) payload.aktif = aktifEl.checked;
+    handleUserSubmit(payload);
+  }}>
             <div className="input-group">
               <label htmlFor="kullanici-ad" className="label">Ad Soyad *</label>
               <input id="kullanici-ad" type="text" className="inp" required defaultValue={editingUser?.ad || ''} />

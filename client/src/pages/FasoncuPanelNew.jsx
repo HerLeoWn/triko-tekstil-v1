@@ -385,7 +385,19 @@ function FasoncuPanelSayfa({ kullanici, onCikis, refresh }) {
             </div>
           }
         >
-          <form id="bildirim-form" className="space-y-4">
+          <form id="bildirim-form" className="space-y-4" onSubmit={(e) => {
+    e.preventDefault();
+    handleBildirimSubmit({
+      tarih: document.getElementById("bildirim-tarih").value,
+      saat: document.getElementById("bildirim-saat").value,
+      depoId: Number(document.getElementById("bildirim-depo").value),
+      urunId: Number(document.getElementById("bildirim-urun").value),
+      seri: Number(document.getElementById("bildirim-seri").value || 0),
+      cuval: Number(document.getElementById("bildirim-cuval").value || 0),
+      kismi: Number(document.getElementById("bildirim-kismi").value || 0),
+      not: document.getElementById("bildirim-not").value.trim(),
+    });
+  }}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="input-group">
                 <label htmlFor="bildirim-tarih" className="label">Tarih *</label>
