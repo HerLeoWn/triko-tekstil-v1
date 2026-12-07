@@ -3,11 +3,10 @@ import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
 import { Badge, DurumBadge } from '../components/ui/Badge';
-import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 import SlideOver from '../components/ui/SlideOver.jsx';
 
-function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
+function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const { data, refresh: trikoRefresh, run } = useTriko({ fasoncu: true });
   const [bildirimFormOpen, setBildirimFormOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(propTab || 'bildirimler');
@@ -30,20 +29,19 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
       const saat = iso.includes('T') ? iso.split('T')[1].slice(0, 5) : '';
       const kalemler = Array.isArray(g.kalemler) ? g.kalemler : [];
       const ilk = kalemler[0] || {};
-      const toplamSeri = kalemler.reduce((s, k) => s + Number(k.toplamSeri ?? k.toplam_seri ?? k.toplam ?? 0), 0);
-      const cuval = kalemler.reduce((s, k) => s + Number(k.cuval ?? 0), 0);
       return {
         id: g.id,
         tarih: tarih || '-',
         saat,
         rawTarih: iso,
         durum: g.durum || 'bekliyor',
-        urun: kalemler.length > 1
-          ? `${ilk.urunKod || ilk.urun_kod || ilk.urunAd || ilk.urun_ad || 'Ürün'} (+${kalemler.length - 1})`
-          : (ilk.urunKod || ilk.urun_kod || ilk.urunAd || ilk.urun_ad || '-'),
+        urunKod: kalemler.length > 1
+          ? `${ilk.urunKod || ilk.urun_kod || ilk.kod || '-'} (+${kalemler.length - 1})`
+          : (ilk.urunKod || ilk.urun_kod || ilk.kod || '-'),
+        modelAd: kalemler.length > 1
+          ? kalemler.map((k) => k.urunAd || k.urun_ad || k.ad).filter(Boolean).join(', ') || '-'
+          : (ilk.urunAd || ilk.urun_ad || ilk.ad || '-'),
         renk: kalemler.length > 1 ? `${kalemler.length} renk` : (ilk.renk || '-'),
-        toplamSeri,
-        cuval,
         not: g.not ?? g.not_metni ?? '',
       };
     }).sort((a, b) => new Date(b.rawTarih || 0) - new Date(a.rawTarih || 0));
@@ -53,10 +51,8 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
   const onaylananBildirimler = useMemo(() => bildirimler.filter((b) => b.durum !== 'bekliyor'), [bildirimler]);
   const gosterilenBildirimler = durumFiltre === 'bekleyen' ? bekleyenBildirimler : onaylananBildirimler;
 
-  // Rotasyonlar (/api/fasoncu/rotalar)
   const rotalar = useMemo(() => Array.isArray(data.fasoncu_rotalar) ? data.fasoncu_rotalar : [], [data.fasoncu_rotalar]);
 
-  // Fason işlemleri (/api/fasoncu/islemler)
   const islemler = useMemo(() => {
     return (data.fason_islemler || []).map((it) => {
       const iso = it.tarih || '';
@@ -81,7 +77,7 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
   const bildirimStats = useMemo(() => ({
     bekleyen: bekleyenBildirimler.length,
     onaylanan: onaylananBildirimler.length,
-    toplamSeri: bildirimler.reduce((s, b) => s + b.toplamSeri, 0),
+    toplam: bildirimler.length,
   }), [bekleyenBildirimler, onaylananBildirimler, bildirimler]);
 
   const handleBildirimSubmit = useCallback(async (payload) => {
@@ -120,12 +116,12 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
                 <p className="mt-1 text-2xl font-semibold text-warning tabular-nums">{bildirimStats.bekleyen}</p>
               </div>
               <div className="card p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">İşleme Alınan</p>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Onaylanan / Geçmiş</p>
                 <p className="mt-1 text-2xl font-semibold text-success tabular-nums">{bildirimStats.onaylanan}</p>
               </div>
               <div className="card p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Seri</p>
-                <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{bildirimStats.toplamSeri}</p>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Bildirim</p>
+                <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{bildirimStats.toplam}</p>
               </div>
             </div>
 
@@ -154,20 +150,19 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
                   { key: 'tarih', header: 'Tarih', className: 'min-w-[110px] whitespace-nowrap' },
                   { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
                   { key: 'durum', header: 'Durum', className: 'min-w-[110px]', render: (v) => <DurumBadge durum={v} size="sm" /> },
-                  { key: 'urun', header: 'Ürün', className: 'min-w-[140px] font-semibold' },
+                  { key: 'urunKod', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
+                  { key: 'modelAd', header: 'Model Adı', className: 'min-w-[170px]' },
                   {
                     key: 'renk',
                     header: 'Renk',
-                    className: 'min-w-[90px]',
+                    className: 'min-w-[100px]',
                     render: (v) => v && v !== '-' && !v.includes('renk') ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
                             style={{ background: swatch(v).bg, color: swatch(v).fg }}>
                         {v}
                       </span>
                     ) : v,
                   },
-                  { key: 'toplamSeri', header: 'Seri', className: 'tabular-nums text-right min-w-[80px] font-medium text-primary' },
-                  { key: 'cuval', header: 'Çuval', className: 'tabular-nums text-right min-w-[70px]' },
                   { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
                 ]}
                 pageSize={10}
@@ -204,15 +199,30 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
 
         {activeTab === 'konum' && (
           <div className="space-y-4">
-            {data.depo_konum && (
-              <div className="card p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-ink-muted uppercase">Ana Depo Konumu</p>
-                  <p className="font-medium text-ink mt-0.5">{typeof data.depo_konum === 'string' ? data.depo_konum : JSON.stringify(data.depo_konum)}</p>
+            {data.depo_konum && (() => {
+              const k = typeof data.depo_konum === 'string' ? JSON.parse(data.depo_konum) : data.depo_konum;
+              const tarihStr = k?.tarih ? new Date(k.tarih).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+              const mapsUrl = k?.lat && k?.lng ? `https://www.google.com/maps?q=${k.lat},${k.lng}` : null;
+              return (
+                <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Konumu</p>
+                    <p className="font-medium text-ink mt-1">
+                      {k?.lat && k?.lng ? `${Number(k.lat).toFixed(5)}, ${Number(k.lng).toFixed(5)}` : 'Konum bilgisi mevcut'}
+                      {tarihStr && <span className="ml-2 text-xs font-normal text-ink-muted">· Güncelleme: {tarihStr}</span>}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {mapsUrl && (
+                      <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm">
+                        Haritada Aç ↗
+                      </a>
+                    )}
+                    <Badge variant="depo" size="sm">Depo</Badge>
+                  </div>
                 </div>
-                <Badge variant="depo" size="sm">Depo</Badge>
-              </div>
-            )}
+              );
+            })()}
             <div className="card p-0">
               <DataTable
                 data={islemler}
@@ -240,7 +250,7 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
           isOpen={bildirimFormOpen}
           onClose={() => setBildirimFormOpen(false)}
           title="Yeni Gelen Mal Bildirimi"
-          width="520px"
+          width="500px"
           footer={
             <div className="flex w-full justify-end gap-3">
               <button type="button" onClick={() => setBildirimFormOpen(false)} className="btn-ghost">İptal</button>
@@ -254,37 +264,32 @@ function FasoncuPanelSayfa({ kullanici, activeTab: propTab, onTabChange }) {
             onSubmit={(e) => {
               e.preventDefault();
               handleBildirimSubmit({
+                not: document.getElementById('bildirim-not').value.trim(),
                 kalemler: [{
-                  urunAd: document.getElementById('bildirim-urun-ad').value.trim(),
                   urunKod: document.getElementById('bildirim-urun-kod').value.trim(),
+                  urunAd: document.getElementById('bildirim-urun-ad').value.trim(),
                   renk: document.getElementById('bildirim-renk').value.trim(),
-                  cuval: Number(document.getElementById('bildirim-cuval').value || 0),
-                  toplam: Number(document.getElementById('bildirim-seri').value || 0),
+                  cuval: 0,
+                  toplam: 0,
                 }],
               });
             }}
           >
             <div className="input-group">
-              <label htmlFor="bildirim-urun-kod" className="label">Ürün Kodu</label>
-              <input id="bildirim-urun-kod" type="text" className="inp" placeholder="Örn: 2024" />
+              <label htmlFor="bildirim-urun-kod" className="label">Ürün Kodu *</label>
+              <input id="bildirim-urun-kod" type="text" className="inp" required placeholder="Örn: 1900" />
             </div>
             <div className="input-group">
-              <label htmlFor="bildirim-urun-ad" className="label">Ürün Adı *</label>
+              <label htmlFor="bildirim-urun-ad" className="label">Model Adı *</label>
               <input id="bildirim-urun-ad" type="text" className="inp" required placeholder="Örn: Selanik Kazak" />
             </div>
             <div className="input-group">
               <label htmlFor="bildirim-renk" className="label">Renk *</label>
               <input id="bildirim-renk" type="text" className="inp" required placeholder="Örn: Siyah" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="input-group">
-                <label htmlFor="bildirim-cuval" className="label">Çuval Adedi</label>
-                <input id="bildirim-cuval" type="number" min="0" className="inp" defaultValue={0} />
-              </div>
-              <div className="input-group">
-                <label htmlFor="bildirim-seri" className="label">Toplam Seri *</label>
-                <input id="bildirim-seri" type="number" min="1" className="inp" required defaultValue={1} />
-              </div>
+            <div className="input-group">
+              <label htmlFor="bildirim-not" className="label">Not (isteğe bağlı)</label>
+              <textarea id="bildirim-not" className="inp min-h-[80px]" rows={3} placeholder="Varsa ek açıklama..." />
             </div>
           </form>
         </SlideOver>

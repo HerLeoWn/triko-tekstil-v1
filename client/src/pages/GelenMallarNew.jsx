@@ -3,14 +3,12 @@ import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
 import { Badge, DurumBadge } from '../components/ui/Badge';
-import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 
-function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
+function GelenMallarSayfa() {
   const { data, refresh: trikoRefresh, run } = useTriko({ yonetici: true });
   const [viewMode, setViewMode] = useState('bekleyen');
 
-  // Backend GET /api/gelen-mallar -> { id, gonderAd/gonder_ad, durum, not/not_metni, tarih, kalemler: [...] }
   const tumGelen = useMemo(() => {
     return (data.gelen || []).map((g) => {
       const iso = g.tarih || '';
@@ -18,18 +16,20 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
       const saat = iso.includes('T') ? iso.split('T')[1].slice(0, 5) : '';
       const kalemler = Array.isArray(g.kalemler) ? g.kalemler : [];
       const ilk = kalemler[0] || {};
-      const toplamSeri = kalemler.length > 0
-        ? kalemler.reduce((s, k) => s + Number(k.toplamSeri ?? k.toplam_seri ?? k.toplam ?? 0), 0)
-        : Number(g.toplamSeri ?? g.seri ?? 0);
-      const toplamCuval = kalemler.length > 0
-        ? kalemler.reduce((s, k) => s + Number(k.cuval ?? 0), 0)
-        : Number(g.cuval ?? 0);
-      const urunEtiket = kalemler.length > 1
-        ? `${ilk.urunKod || ilk.urun_kod || ilk.urunAd || ilk.urun_ad || 'Ürün'} (+${kalemler.length - 1} kalem)`
-        : (ilk.urunKod || ilk.urun_kod || ilk.urunAd || ilk.urun_ad || g.urunKod || '-');
+
+      const urunKod = kalemler.length > 1
+        ? `${ilk.urunKod || ilk.urun_kod || ilk.kod || '-'} (+${kalemler.length - 1})`
+        : (ilk.urunKod || ilk.urun_kod || ilk.kod || g.urunKod || g.urun_kod || '-');
+
+      const modelAd = kalemler.length > 1
+        ? kalemler.map((k) => k.urunAd || k.urun_ad || k.ad).filter(Boolean).join(', ') || '-'
+        : (ilk.urunAd || ilk.urun_ad || ilk.ad || g.urunAd || g.urun_ad || '-');
+
       const renkEtiket = kalemler.length > 1
         ? `${kalemler.length} renk`
         : (ilk.renk || g.renk || '-');
+
+      const fasoncuAd = g.gonderAd || g.gonder_ad || g.gonderen || g.gonderenAd || g.fasoncuAd || g.kullanici || '-';
 
       return {
         id: g.id,
@@ -38,18 +38,16 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
         rawTarih: iso,
         not: g.not ?? g.not_metni ?? '',
         durum: g.durum || 'bekliyor',
-        fasoncu: g.gonderAd || g.gonder_ad || g.fasoncuAd || '-',
-        urun: urunEtiket,
+        fasoncu: fasoncuAd,
+        urunKod,
+        modelAd,
         renk: renkEtiket,
-        toplamSeri,
-        cuval: toplamCuval,
-        kalemler,
       };
     }).sort((a, b) => new Date(b.rawTarih || 0) - new Date(a.rawTarih || 0));
   }, [data.gelen]);
 
   const bekleyenGelen = useMemo(() => tumGelen.filter((g) => g.durum === 'bekliyor'), [tumGelen]);
-  const onaylananGelen = useMemo(() => tumGelen.filter((g) => g.durum === 'onaylandi' || g.durum === 'fasonda' || g.durum === 'girildi'), [tumGelen]);
+  const onaylananGelen = useMemo(() => tumGelen.filter((g) => ['onaylandi', 'fasonda', 'girildi'].includes(g.durum)), [tumGelen]);
   const reddedilenGelen = useMemo(() => tumGelen.filter((g) => g.durum === 'reddedildi'), [tumGelen]);
 
   const displayData = viewMode === 'bekleyen' ? bekleyenGelen : tumGelen;
@@ -58,7 +56,7 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
     bekleyen: bekleyenGelen.length,
     onaylanan: onaylananGelen.length,
     reddedilen: reddedilenGelen.length,
-    toplamSeri: tumGelen.reduce((s, i) => s + i.toplamSeri, 0),
+    toplam: tumGelen.length,
   }), [bekleyenGelen, onaylananGelen, reddedilenGelen, tumGelen]);
 
   const handleOnayla = async (id) => {
@@ -90,7 +88,7 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
         ]}
         tabs={[
           { id: 'bekleyen', label: 'Bekleyen', icon: 'clock', count: stats.bekleyen },
-          { id: 'tum', label: 'Tümü', icon: 'list', count: tumGelen.length },
+          { id: 'tum', label: 'Tümü', icon: 'list', count: stats.toplam },
         ]}
         activeTab={viewMode}
         onTabChange={setViewMode}
@@ -98,21 +96,21 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-          <div className="card p-4 border-l-4 border-warning">
+          <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Bekleyen Onay</p>
             <p className="mt-1 text-2xl font-semibold text-warning tabular-nums">{stats.bekleyen}</p>
           </div>
-          <div className="card p-4 border-l-4 border-success">
+          <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Onaylanan</p>
             <p className="mt-1 text-2xl font-semibold text-success tabular-nums">{stats.onaylanan}</p>
           </div>
-          <div className="card p-4 border-l-4 border-danger">
+          <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Reddedilen</p>
             <p className="mt-1 text-2xl font-semibold text-danger tabular-nums">{stats.reddedilen}</p>
           </div>
-          <div className="card p-4 border-l-4 border-primary">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Seri</p>
-            <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{stats.toplamSeri}</p>
+          <div className="card p-4">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam Bildirim</p>
+            <p className="mt-1 text-2xl font-semibold text-primary tabular-nums">{stats.toplam}</p>
           </div>
         </div>
 
@@ -134,38 +132,29 @@ function GelenMallarSayfa({ kullanici, onCikis, refresh }) {
                 render: (v) => <DurumBadge durum={v} size="sm" />,
               },
               { key: 'fasoncu', header: 'Fasoncu', className: 'min-w-[140px] font-medium' },
-              { key: 'urun', header: 'Ürün', className: 'min-w-[150px] font-semibold' },
+              { key: 'urunKod', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
+              { key: 'modelAd', header: 'Model Adı', className: 'min-w-[170px]' },
               {
                 key: 'renk',
                 header: 'Renk',
-                className: 'min-w-[90px]',
+                className: 'min-w-[100px]',
                 render: (v) => v && v !== '-' && !v.includes('renk') ? (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
                     style={{ background: swatch(v).bg, color: swatch(v).fg }}
                   >
                     {v}
                   </span>
                 ) : v,
               },
-              {
-                key: 'toplamSeri',
-                header: 'Seri',
-                className: 'tabular-nums text-right min-w-[80px] font-medium text-primary',
-              },
-              {
-                key: 'cuval',
-                header: 'Çuval',
-                className: 'tabular-nums text-right min-w-[70px]',
-              },
               { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
               {
                 key: 'actions',
                 header: 'İşlemler',
-                width: '140px',
+                width: '150px',
                 render: (_, row) => {
                   if (row.durum !== 'bekliyor') {
-                    return <span className="text-xs text-ink-muted">{row.durum}</span>;
+                    return <DurumBadge durum={row.durum} size="sm" />;
                   }
                   return (
                     <div className="flex items-center justify-end gap-1">
