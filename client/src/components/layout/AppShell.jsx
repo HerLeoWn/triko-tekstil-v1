@@ -71,7 +71,7 @@ export default function AppShell({
         tabIndex={-1}
       >
         {/* Page Header Area - rendered by each page via PageHeader component */}
-        <div className="p-4 lg:p-6 pt-6 lg:pt-8">
+        <div className="p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-24 lg:pb-8">
           {children}
         </div>
       </main>

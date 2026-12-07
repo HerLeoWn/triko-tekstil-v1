@@ -214,15 +214,7 @@ export default function Navbar({
         )}
       </aside>
 
-      {/* Mobile Menu Button (only visible on mobile when navbar closed) */}
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lift animate-scale-in"
-        aria-label="Menüyü aç"
-        aria-expanded={mobileOpen}
-      >
-        {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-      </button>
+      
     </>
   );
 }

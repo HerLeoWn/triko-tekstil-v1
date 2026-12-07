@@ -245,7 +245,7 @@ export default function App() {
       {/* Hesabım butonu */}
       <button
         onClick={() => setHesapAcik(true)}
-        className="fixed bottom-24 right-4 z-40 rounded-full bg-surface px-3.5 py-2 text-xs font-medium text-ink shadow-card border border-border sm:bottom-4"
+        className="hidden lg:block fixed bottom-4 right-4 z-40 rounded-full bg-surface-alt px-3.5 py-2 text-xs font-medium text-ink shadow-soft border border-border hover:bg-primary-soft"
       >
         Hesabım
       </button>
