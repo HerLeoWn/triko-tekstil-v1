@@ -7,36 +7,63 @@ const BOS_VERI = {
   stok: null, cuvallar: [], giden: [], biten: [], hareket: [],
   yedekler: [], geriAl: null, uyari: null, kullanicilar: [],
   depolar: [], urunler: [], gelen: [], gorevler: [], fason_islemler: [],
+  fasoncu_bildirimler: [], fasoncu_rotalar: [], depo_konum: null, ozet: null,
 };
 
 const ARALIK = 5000;
 
-export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, gun = 7 } = {}) {
+export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q = '', cuvalDurum = '', esik = 5, gun = 7 } = {}) {
   const [data, setData] = useState(BOS_VERI);
   const [canli, setCanli] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
+      // Fasoncu rolü yalnızca /api/fasoncu/* ve /api/konum/depo uçlarına erişebilir (auth.js kuralı)
+      if (fasoncu) {
+        const [gelenMallar, islemler, rotalar, bildirimler, depolar, depoKonum] = await Promise.all([
+          api.get('/api/fasoncu/gelen-mallar').catch(() => []),
+          api.get('/api/fasoncu/islemler').catch(() => []),
+          api.get('/api/fasoncu/rotalar').catch(() => []),
+          api.get('/api/fasoncu/bildirimler').catch(() => []),
+          api.get('/api/fasoncu/depolar').catch(() => []),
+          api.get('/api/konum/depo').catch(() => null),
+        ]);
+        setData((prev) => ({
+          ...prev,
+          gelen: Array.isArray(gelenMallar) ? gelenMallar : [],
+          fason_islemler: Array.isArray(islemler) ? islemler : [],
+          fasoncu_rotalar: Array.isArray(rotalar) ? rotalar : [],
+          fasoncu_bildirimler: Array.isArray(bildirimler) ? bildirimler : [],
+          depolar: Array.isArray(depolar) ? depolar : [],
+          depo_konum: depoKonum,
+        }));
+        setCanli(true);
+        return;
+      }
+
+      const isAdmin = yonetici && !muhasebe;
       const [
         stok, cuvallar, giden, biten, hareket,
         yedekler, geriAl, uyari, kullanicilar,
-        depolar, urunler, gelenMallar, gorevler, fasonIslemler,
+        depolar, urunler, gelenMallar, gorevler, fasonIslemler, ozet,
       ] = await Promise.all([
         api.get(`/api/stok?q=${enc(q)}`).catch(() => null),
         api.get(`/api/cuvallar?q=${enc(q)}&durum=${enc(cuvalDurum)}`).catch(() => []),
         api.get(`/api/giden?q=${enc(q)}`).catch(() => []),
         api.get(`/api/biten?q=${enc(q)}`).catch(() => []),
         api.get('/api/hareketler').catch(() => []),
-        yonetici ? api.get('/api/yedek').catch(() => []) : Promise.resolve([]),
+        isAdmin ? api.get('/api/yedek').catch(() => []) : Promise.resolve([]),
         api.get('/api/geri-al').catch(() => null),
         api.get(`/api/uyari?esik=${esik}&gun=${gun}`).catch(() => null),
-        yonetici ? api.get('/api/kullanicilar').catch(() => []) : Promise.resolve([]),
+        isAdmin ? api.get('/api/kullanicilar').catch(() => []) : Promise.resolve([]),
         api.get('/api/depolar').catch(() => []),
         api.get('/api/urunler').catch(() => []),
-        yonetici ? api.get('/api/gelen-mallar').catch(() => []) : Promise.resolve([]),
+        isAdmin ? api.get('/api/gelen-mallar').catch(() => []) : Promise.resolve([]),
         api.get('/api/gorevler').catch(() => []),
-        yonetici ? api.get('/api/fason-islemler').catch(() => []) : Promise.resolve([]),
+        isAdmin ? api.get('/api/fason-islemler').catch(() => []) : Promise.resolve([]),
+        muhasebe ? api.get('/api/ozet').catch(() => null) : Promise.resolve(null),
       ]);
+
       setData({
         stok,
         cuvallar: Array.isArray(cuvallar) ? cuvallar : [],
@@ -52,12 +79,16 @@ export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, g
         gelen: Array.isArray(gelenMallar) ? gelenMallar : [],
         gorevler: Array.isArray(gorevler) ? gorevler : [],
         fason_islemler: Array.isArray(fasonIslemler) ? fasonIslemler : [],
+        fasoncu_bildirimler: [],
+        fasoncu_rotalar: [],
+        depo_konum: null,
+        ozet,
       });
       setCanli(true);
     } catch {
       setCanli(false);
     }
-  }, [q, cuvalDurum, esik, gun, yonetici]);
+  }, [q, cuvalDurum, esik, gun, yonetici, fasoncu, muhasebe]);
 
   useEffect(() => {
     refresh();
@@ -120,6 +151,9 @@ export function useTriko({ yonetici = true, q = '', cuvalDurum = '', esik = 5, g
             break;
           case 'bildirGelenMal':
             await api.post('/api/fasoncu/gelen-mallar', payload);
+            break;
+          case 'baslaGelenMal':
+            await api.post(`/api/fasoncu/gelen-mallar/${payload.id}/basla`);
             break;
 
           case 'ekleKullanici':
