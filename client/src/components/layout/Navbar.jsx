@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, PieChart, MapPin, List } from 'lucide-react';
+import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, MessageSquare, PieChart, MapPin, List } from 'lucide-react';
 
 // Icon map: maps string names from App.jsx getRoleTabs to lucide-react components
 const ICON_MAP = {
@@ -165,6 +165,27 @@ export default function Navbar({
 
           {/* Settings divider */}
           <div className="my-3 border-t border-border" role="separator" />
+
+          
+          {/* Mesajlar butonu */}
+          <button
+            onClick={onMesajAc}
+            className={`
+              flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-muted
+              hover:bg-surface hover:text-ink transition-all duration-fast focus-ring
+              ${collapsed ? "justify-center" : "justify-start"}
+            `}
+            title={collapsed ? "Mesajlar" : undefined}
+            aria-label="Mesajlar"
+          >
+            <MessageSquare className="h-5 w-5 shrink-0" />
+            {!collapsed && <span className="truncate">Mesajlar</span>}
+            {okunmamisMesaj > 0 && (
+              <span className="ml-auto inline-flex items-center justify-center rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold text-white">
+                {okunmamisMesaj}
+              </span>
+            )}
+          </button>
 
           {/* Dark mode toggle */}
           <button

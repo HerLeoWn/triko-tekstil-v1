@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   LayoutDashboard, Package, Truck, PackageOpen, MoreHorizontal,
-  CheckCircle, GitBranch, Users, X, Sun, Moon, User, LogOut, Bell, MapPin
+  CheckCircle, GitBranch, Users, X, Sun, Moon, User, LogOut, Bell, MessageSquare
 } from 'lucide-react';
 
 const MOBILE_TABS = {
@@ -46,7 +46,7 @@ const KEY_TO_VIEW = {
   hareketler: { view: 'muhasebe', tab: '' },
 };
 
-export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, onCikis }) {
+export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, onCikis, okunmamisMesaj = 0, onMesajAc }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const role = kullanici?.rol || 'yonetici';
@@ -131,7 +131,22 @@ export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, o
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border">
+            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border">
+
+              <button
+                type="button"
+                onClick={() => { setMoreOpen(false); onMesajAc?.(); }}
+                className="relative flex flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface py-2.5 text-xs font-medium text-ink"
+              >
+                <MessageSquare className="h-4 w-4 text-primary" />
+                <span>Mesajlar</span>
+                {okunmamisMesaj > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                    {okunmamisMesaj}
+                  </span>
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={toggleDarkMode}

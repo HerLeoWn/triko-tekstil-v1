@@ -6,6 +6,8 @@ import AppShell from './components/layout/AppShell.jsx';
 import CommandPalette from './components/ui/CommandPalette.jsx';
 import { useTriko } from './hooks/useTriko.js';
 import { useMesajlar } from './hooks/useMesajlar.js';
+import { MesajPaneli } from './components/mesaj/MesajPaneli.jsx';
+import { useToastlar, ToastKapsul } from './components/ui/Toast.jsx';
 import { useGorevler } from './hooks/useGorevler.js';
 
 // Yeni sayfalar
@@ -92,6 +94,9 @@ export default function App() {
   const [durum, setDurum] = useState('yukleniyor');
   const [kullanici, setKullanici] = useState(null);
   const [hesapAcik, setHesapAcik] = useState(false);
+  const [mesajAcik, setMesajAcik] = useState(false);
+  const mesajlar = useMesajlar();
+  const sunucuToastlar = useToastlar();
   const [view, setView] = useState('stok');
   const [activeTab, setActiveTab] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -121,7 +126,7 @@ export default function App() {
   useEffect(() => { kontrol(); }, [kontrol]);
 
   useEffect(() => {
-    const k = () => setDurum('giris');
+    const k = () => { setDurum('giris'); toast('Oturum süreniz doldu, lütfen tekrar giriş yapın.', 'Oturum Kapandı'); };
     window.addEventListener('oturum-kapandi', k);
     return () => window.removeEventListener('oturum-kapandi', k);
   }, []);
@@ -249,6 +254,27 @@ export default function App() {
       >
         Hesabım
       </button>
+
+      
+      {mesajAcik && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setMesajAcik(false)} />
+          <MesajPaneli
+            kullanici={kullanici}
+            liste={mesajlar.liste}
+            yenile={mesajlar.yenile}
+            onKapat={() => setMesajAcik(false)}
+          />
+        </>
+      )}
+
+      <ToastKapsul
+        liste={[...sunucuToastlar.liste, ...toasts]}
+        kapat={(id) => {
+          sunucuToastlar.kapat(id);
+          setToasts((t) => t.filter((x) => x.id !== id));
+        }}
+      />
 
       {hesapAcik && (
         <HesapFormu

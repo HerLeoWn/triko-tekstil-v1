@@ -49,20 +49,20 @@ function KullanicilarSayfa({ kullanici, onCikis, refresh }) {
       }
       setUserFormOpen(false);
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   }, [editingUser, run]);
 
   const handleSilUser = async (id) => {
     if (id === kullanici?.id) {
-      alert('Kendinizi silemezsiniz.');
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)('Kendinizi silemezsiniz.');
       return;
     }
     if (!window.confirm('Bu kullanıcı silinsin mi?')) return;
     try {
       await run('silKullanici', { id });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 
@@ -70,7 +70,7 @@ function KullanicilarSayfa({ kullanici, onCikis, refresh }) {
     try {
       await run('guncelleKullanici', { id: user.id, aktif: !user.aktif });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 

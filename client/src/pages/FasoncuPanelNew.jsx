@@ -207,7 +207,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       setAktifEta(res.eta);
       setEtaModalOpen(false);
     } catch (err) {
-      alert(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
     }
   };
 
@@ -246,7 +246,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       setEditingRota(null);
       await trikoRefresh();
     } catch (err) {
-      alert(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
     }
   };
 
@@ -259,7 +259,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       });
       await trikoRefresh();
     } catch (err) {
-      alert(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
     }
   };
 
@@ -271,7 +271,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       });
       await trikoRefresh();
     } catch (err) {
-      alert(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
     }
   };
 
@@ -281,7 +281,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       await api.del(`/api/fasoncu/rotalar/${id}`);
       await trikoRefresh();
     } catch (err) {
-      alert(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
     }
   };
 
@@ -693,7 +693,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                 });
                 setBildirimFormOpen(false);
               } catch (err) {
-                alert(err.message);
+                (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
               }
             }}
           >

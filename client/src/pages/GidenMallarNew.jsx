@@ -79,7 +79,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
       }
       setSevkiyatFormOpen(false);
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   }, [editingSevkiyat, run]);
 
@@ -88,7 +88,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
     try {
       await run('silGiden', { id });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 
@@ -101,7 +101,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
         await run('silGidenToplu', { ids });
         setSelectedRows([]);
       } catch (e) {
-        alert(e.message);
+        (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
       }
     }
   };

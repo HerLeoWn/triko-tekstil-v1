@@ -72,7 +72,7 @@ function GelenMallarSayfa() {
     try {
       await run('onaylaGelen', { id });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 
@@ -82,7 +82,7 @@ function GelenMallarSayfa() {
     try {
       await run('reddetGelen', { id, sebep });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 

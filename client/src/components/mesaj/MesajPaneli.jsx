@@ -50,7 +50,7 @@ export function MesajPaneli({ kullanici, liste, yenile, onKapat, onGunSec }) {
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-line bg-white shadow-lift">
+    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-border bg-surface-alt text-ink shadow-lift">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <span className="font-semibold">Mesajlar</span>
         <button className="btn-ghost btn-sm" onClick={onKapat}>Kapat</button>
@@ -88,7 +88,7 @@ export function MesajPaneli({ kullanici, liste, yenile, onKapat, onGunSec }) {
               key={m.id}
               onClick={tiklanir ? () => onGunSec(m.ref_gun) : undefined}
               className={`rounded-xl border p-3 text-sm ${
-                m.okundu ? 'border-line' : 'border-accent/40 bg-accent-soft/50'
+                m.okundu ? 'border-line' : 'border-accent bg-accent-soft'
               } ${tiklanir ? 'cursor-pointer hover:border-accent' : ''}`}
             >
               <div className="flex items-center justify-between gap-2 text-xs text-muted">

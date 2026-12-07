@@ -30,7 +30,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
       setCuvalFormOpen(false);
       setEditingCuval(null);
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   }, [run]);
 
@@ -115,7 +115,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
     try {
       await run('silGrup', { kod });
     } catch (e) {
-      alert(e.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(e.message);
     }
   };
 
