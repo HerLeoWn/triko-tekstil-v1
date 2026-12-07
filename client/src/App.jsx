@@ -225,6 +225,9 @@ export default function App() {
         activeTab={activeTab}
         onViewChange={handleViewChange}
         tabs={tabs}
+        onHesapAc={() => setHesapAcik(true)}
+        okunmamisMesaj={mesajlar.okunmamis}
+        onMesajAc={() => setMesajAcik(true)}
       >
         <main className="flex-1 overflow-auto">
           <PageComponent

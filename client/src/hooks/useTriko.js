@@ -16,7 +16,7 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
   const [data, setData] = useState(BOS_VERI);
   const [canli, setCanli] = useState(true);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manuel = false) => {
     try {
       // Fasoncu rolü yalnızca /api/fasoncu/* ve /api/konum/depo uçlarına erişebilir (auth.js kuralı)
       if (fasoncu) {
@@ -85,6 +85,9 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
         ozet,
       });
       setCanli(true);
+      if (manuel === true || (manuel && typeof manuel === "object")) {
+        window.trikoToast?.("Tüm tablo ve stok verileri tazelendi.", "Veriler Güncellendi");
+      }
     } catch {
       setCanli(false);
     }
@@ -174,7 +177,7 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
       }
       await refresh();
     } catch (e) {
-      if (e.status !== 401) alert(e.message);
+      if (e.status !== 401) { if (window.trikoToast) window.trikoToast(e.message, "Hata"); else alert(e.message); }
       throw e;
     }
   };
