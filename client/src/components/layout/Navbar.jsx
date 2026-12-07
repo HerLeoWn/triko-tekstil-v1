@@ -19,21 +19,21 @@ const ICON_MAP = {
 // Navigation items per role - matches the tabs from App.jsx
 const NAV_ITEMS = {
   yonetici: [
-    { key: 'stok', label: 'Stok Özeti', icon: LayoutDashboard, href: 'stok' },
-    { key: 'cuval', label: 'Çuvallar', icon: Package, href: 'cuval' },
-    { key: 'giden', label: 'Giden Mallar', icon: Truck, href: 'giden' },
-    { key: 'biten', label: 'Bitenler', icon: CheckCircle, href: 'biten' },
-    { key: 'gelen', label: 'Gelen Mallar', icon: PackageOpen, href: 'gelen' },
-    { key: 'kullanicilar', label: 'Kullanıcılar', icon: Users, href: 'kullanicilar', adminOnly: true },
+    { key: 'stok', label: 'Stok Özeti', icon: LayoutDashboard, view: 'stok', tab: '' },
+    { key: 'cuval', label: 'Çuvallar', icon: Package, view: 'cuval', tab: '' },
+    { key: 'giden', label: 'Giden Mallar', icon: Truck, view: 'giden', tab: '' },
+    { key: 'biten', label: 'Bitenler', icon: CheckCircle, view: 'biten', tab: '' },
+    { key: 'gelen', label: 'Gelen Mallar', icon: PackageOpen, view: 'gelen', tab: '' },
+    { key: 'kullanicilar', label: 'Kullanıcılar', icon: Users, view: 'kullanicilar', tab: '', adminOnly: true },
   ],
   fasoncu: [
-    { key: 'bildirimler', label: 'Bildirimler', icon: Bell, href: 'fasoncu', tab: 'bildirimler' },
-    { key: 'rotasyonlar', label: 'Rotasyonlar', icon: GitBranch, href: 'fasoncu', tab: 'rotasyonlar' },
-    { key: 'konum', label: 'Konum', icon: MapPin, href: 'fasoncu', tab: 'konum' },
+    { key: 'bildirimler', label: 'Bildirimler', icon: Bell, view: 'fasoncu', tab: 'bildirimler' },
+    { key: 'rotasyonlar', label: 'Rotasyonlar', icon: GitBranch, view: 'fasoncu', tab: 'rotasyonlar' },
+    { key: 'konum', label: 'Konum', icon: MapPin, view: 'fasoncu', tab: 'konum' },
   ],
   muhasebe: [
-    { key: 'hareketler', label: 'Hareketler', icon: GitBranch, href: 'muhasebe' },
-    { key: 'ozet', label: 'Özet', icon: PieChart, href: 'muhasebe', tab: 'ozet' },
+    { key: 'hareketler', label: 'Hareketler', icon: GitBranch, view: 'muhasebe', tab: '' },
+    { key: 'ozet', label: 'Özet', icon: PieChart, view: 'muhasebe', tab: 'ozet' },
   ],
 };
 
@@ -63,27 +63,27 @@ export default function Navbar({
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const initial = saved ? saved === 'true' : prefersDark;
     setDarkMode(initial);
-    document.documentElement.classList.toggle('light', !initial);
+    document.documentElement.classList.toggle('dark', initial);
   }, []);
 
   const toggleDarkMode = () => {
     const next = !darkMode;
     setDarkMode(next);
     localStorage.setItem('dark-mode', next);
-    document.documentElement.classList.toggle('light', !next);
+    document.documentElement.classList.toggle('dark', next);
   };
 
   // Get nav items for current role from tabs prop (passed from App)
   const items = tabs || NAV_ITEMS[kullanici?.rol] || NAV_ITEMS.yonetici;
 
   const isActive = (item) => {
-    if (item.href !== activeView) return false;
+    if (item.view !== activeView) return false;
     if (item.tab && item.tab !== activeTab) return false;
     return true;
   };
 
   const handleNavClick = (item) => {
-    onViewChange(item.href, item.tab || '');
+    onViewChange(item.view, item.tab || '');
     if (mobileOpen) setMobileOpen(false);
   };
 

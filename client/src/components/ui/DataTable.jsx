@@ -8,7 +8,7 @@ import {
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { Fragment, useState, useMemo, useEffect, useRef } from 'react';
 import {
   ChevronUp,
   ChevronDown,
@@ -117,19 +117,35 @@ export default function DataTable({
         });
       }
 
+      const accessor = col.accessorKey || col.key;
+      const customRender = col.render || col.cell;
+      const colId = col.id || accessor || "col_" + Math.random().toString(36).slice(2, 7);
+      const isDisplayOnly = !accessor || accessor === "select" || accessor === "actions";
+
+      if (isDisplayOnly) {
+        return columnHelper.display({
+          id: colId,
+          header: col.header ?? "",
+          cell: customRender ? ({ row }) => customRender(undefined, row.original) : undefined,
+          enableSorting: false,
+          enableFiltering: false,
+          size: col.width,
+        });
+      }
+
       const base = {
-        id: col.id || col.accessorKey,
-        header: col.header,
-        cell: col.cell ? (info) => col.cell(info.getValue(), info.row.original) : undefined,
+        id: colId,
+        header: col.header ?? accessor,
+        cell: customRender ? (info) => customRender(info.getValue(), info.row.original) : undefined,
         enableSorting: sortable && col.sortable !== false,
         enableFiltering: filterable && col.filterable !== false,
-        filterFn: col.filterFn || 'includesString',
+        filterFn: col.filterFn || "includesString",
         size: col.width,
         minSize: col.minWidth,
         maxSize: col.maxWidth,
       };
 
-      return columnHelper.accessor(col.accessorKey, base);
+      return columnHelper.accessor(accessor, base);
     });
   }, [safeColumns, keyField, sortable, filterable]);
 
@@ -310,9 +326,8 @@ export default function DataTable({
             </tr>
           ) : (
             table.getRowModel().rows.map((row) => (
-              <>
+              <Fragment key={row.id}>
                 <tr
-                  key={row.id}
                   className={`tr ${rowClassName?.(row.original) || ''} ${row.getIsSelected() ? 'tr-selected' : ''}`}
                   onClick={() => onRowClick?.(row.original, row)}
                   role="row"
@@ -335,7 +350,7 @@ export default function DataTable({
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))
           )}
         </tbody>

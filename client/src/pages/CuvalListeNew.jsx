@@ -1,14 +1,14 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
-import DataTable from '../components/ui/DataTable.jsx';
 import { Badge, DepoBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 import CuvalSlideOver from '../components/cuval/CuvalSlideOver.jsx';
 
 function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
-  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true });
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true, q: searchQuery });
   const [expandedDepo, setExpandedDepo] = useState(null);
   const [cuvalFormOpen, setCuvalFormOpen] = useState(false);
   const [editingCuval, setEditingCuval] = useState(null);
@@ -32,23 +32,65 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
     }
   }, [run]);
 
-  // Depo cards data with cuval details
+  // Depo kartları ve her deponun içindeki ürün gruplarını gerçek veriden hesapla
   const depoCards = useMemo(() => {
-    return (data.stok?.depolar || []).map((d) => {
-      const seri = d.groups?.reduce((s, g) => s + g.seri, 0) || 0;
-      const cuval = d.groups?.reduce((s, g) => s + g.cuval, 0) || 0;
-      const kismi = d.groups?.reduce((s, g) => s + g.kismi, 0) || 0;
+    const depolar = data.stok?.depolar || [];
+    const cuvallar = data.cuvallar || [];
+    const stokGroups = data.stok?.groups || [];
+
+    return depolar.map((d) => {
+      const idStr = String(d.id);
+      const depoCuvallar = cuvallar.filter((c) => String(c.depoId) === idStr);
+      const grupMap = {};
+
+      // Önce çuvallardan tam/kısmi/eksik ve renk detaylarını topla
+      for (const c of depoCuvallar) {
+        const key = c.kod.toLowerCase();
+        if (!grupMap[key]) {
+          grupMap[key] = { kod: c.kod, ad: c.ad, seri: 0, cuval: 0, kismi: 0, eksik: 0, renkler: {} };
+        }
+        const g = grupMap[key];
+        g.seri += c.seri || 0;
+        if (c.kismi) g.kismi += 1;
+        else g.cuval += 1;
+        g.eksik += c.eksik || 0;
+        for (const p of (c.parcalar || [])) {
+          g.renkler[p.renk] = (g.renkler[p.renk] || 0) + (p.seri || 0);
+        }
+      }
+
+      // Eğer cuvallar henüz gelmediyse stok.groups üzerinden yedek hesapla
+      if (depoCuvallar.length === 0) {
+        for (const sg of stokGroups) {
+          const seri = sg.depoSeri?.[idStr] || 0;
+          if (seri > 0) {
+            const renkler = {};
+            (sg.renks || []).forEach((r) => {
+              if ((r.depoSeri?.[idStr] || 0) > 0) renkler[r.renk] = r.depoSeri[idStr];
+            });
+            grupMap[sg.kod.toLowerCase()] = {
+              kod: sg.kod, ad: sg.ad, seri, cuval: 0, kismi: 0, eksik: 0, renkler,
+            };
+          }
+        }
+      }
+
+      const groups = Object.values(grupMap).sort((a, b) => a.kod.localeCompare(b.kod, 'tr', { numeric: true }));
+      const seri = groups.reduce((s, g) => s + g.seri, 0);
+      const cuval = groups.reduce((s, g) => s + g.cuval, 0);
+      const kismi = groups.reduce((s, g) => s + g.kismi, 0);
+
       return {
         id: d.id,
         ad: d.ad,
-        sira: d.sira,
+        sira: d.sira ?? 0,
         seri,
         cuval,
         kismi,
-        groups: d.groups || [],
+        groups,
       };
     }).sort((a, b) => a.sira - b.sira);
-  }, [data.stok?.depolar]);
+  }, [data.stok?.depolar, data.stok?.groups, data.cuvallar]);
 
   const handleToggleDepo = (depoId) => {
     setExpandedDepo(prev => prev === depoId ? null : depoId);
@@ -68,14 +110,13 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
       <PageHeader
         title="Çuvallar"
         subtitle="Depo bazlı çuval listesi ve stok detayları"
+        searchPlaceholder="Depo, ürün kodu veya renk ara..."
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
         actions={[
           { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
           { label: 'Yeni Çuval', onClick: handleNewCuval, variant: 'primary', icon: 'plus', shortcut: 'N C' },
         ]}
-        search={{
-          placeholder: 'Depo, ürün kodu veya renk ara...',
-          onChange: () => {},
-        }}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -83,7 +124,6 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
           <div className="space-y-4">
             {depoCards.map((depo) => (
               <section key={depo.id} className="card overflow-hidden" aria-labelledby={`depo-${depo.id}-title`}>
-                {/* Depo Header */}
                 <button
                   onClick={() => handleToggleDepo(depo.id)}
                   className="w-full p-5 flex items-center justify-between gap-4 hover:bg-surface/50 transition-colors text-left focus-ring"
@@ -120,13 +160,11 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                   </div>
                 </button>
 
-                {/* Expanded Content */}
                 <div
                   id={`depo-${depo.id}-content`}
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${expandedDepo === depo.id ? 'max-h-[600px] opacity-100' : 'max-h-0 opacity-0'}`}
+                  className={`overflow-hidden transition-all duration-300 ease-in-out ${expandedDepo === depo.id ? 'max-h-[1200px] opacity-100' : 'max-h-0 opacity-0'}`}
                 >
                   <div className="border-t border-border p-4">
-                    {/* Depo Summary Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                       <div className="p-3 rounded-xl bg-surface border border-border">
                         <p className="text-[11px] text-ink-muted">Gruplar</p>
@@ -146,7 +184,6 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                       </div>
                     </div>
 
-                    {/* Product Groups Table for this depo */}
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" role="table">
                         <thead>
@@ -204,7 +241,6 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
           <Empty text="Depo verisi bulunamadı" className="py-16" />
         )}
 
-        {/* Cuval Form SlideOver */}
         <CuvalSlideOver
           isOpen={cuvalFormOpen}
           onClose={() => { setCuvalFormOpen(false); setEditingCuval(null); }}

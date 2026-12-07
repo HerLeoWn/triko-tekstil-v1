@@ -28,34 +28,7 @@
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-ink-subtle;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not(.light) {
-      --color-surface: #0f172a;
-      --color-surface-alt: #1e293b;
-      --color-border: #334155;
-      --color-border-strong: #475569;
-      --color-primary: #f1f5f9;
-      --color-primary-light: #e2e8f0;
-      --color-primary-soft: #1e293b;
-      --color-primary-foreground: #0f172a;
-      --color-accent: #14b8a6;
-      --color-accent-hover: #0d9488;
-      --color-accent-light: #0d9488;
-      --color-accent-soft: #134e4a;
-      --color-accent-foreground: #0f172a;
-      --color-success: #22c55e;
-      --color-success-soft: #14532d;
-      --color-warning: #fbbf24;
-      --color-warning-soft: #78350f;
-      --color-danger: #ef4444;
-      --color-danger-hover: #f87171;
-      --color-danger-soft: #7f1d1d;
-      --color-ink: #f8fafc;
-      --color-ink-muted: #94a3b8;
-      --color-ink-subtle: #64748b;
-    }
-  }
-  .light {
+  :root {
     --color-surface: #f8fafc;
     --color-surface-alt: #ffffff;
     --color-border: #e2e8f0;
@@ -80,6 +53,31 @@
     --color-ink-muted: #64748b;
     --color-ink-subtle: #94a3b8;
   }
+  :root.dark {
+      --color-surface: #0f172a;
+      --color-surface-alt: #1e293b;
+      --color-border: #334155;
+      --color-border-strong: #475569;
+      --color-primary: #f1f5f9;
+      --color-primary-light: #e2e8f0;
+      --color-primary-soft: #1e293b;
+      --color-primary-foreground: #0f172a;
+      --color-accent: #14b8a6;
+      --color-accent-hover: #0d9488;
+      --color-accent-light: #0d9488;
+      --color-accent-soft: #134e4a;
+      --color-accent-foreground: #0f172a;
+      --color-success: #22c55e;
+      --color-success-soft: #14532d;
+      --color-warning: #fbbf24;
+      --color-warning-soft: #78350f;
+      --color-danger: #ef4444;
+      --color-danger-hover: #f87171;
+      --color-danger-soft: #7f1d1d;
+      --color-ink: #f8fafc;
+      --color-ink-muted: #94a3b8;
+      --color-ink-subtle: #64748b;
+    }
 }
 
 @layer components {

@@ -49,7 +49,26 @@ const TAB_LABELS = {
   hareketler: 'Hareketler',
 };
 
-export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
+// Mobil tab key -> App view/tab eşlemesi
+const KEY_TO_VIEW = {
+  // yonetici
+  stok: { view: 'stok' },
+  cuval: { view: 'cuval' },
+  giden: { view: 'giden' },
+  gelen: { view: 'gelen' },
+  biten: { view: 'biten' },
+  fason: { view: 'fason' },
+  kullanicilar: { view: 'kullanicilar' },
+  // fasoncu
+  bildirim: { view: 'fasoncu', tab: 'bildirimler' },
+  rotasyon: { view: 'fasoncu', tab: 'rotasyonlar' },
+  konum: { view: 'fasoncu', tab: 'konum' },
+  // muhasebe
+  ozet: { view: 'muhasebe', tab: 'ozet' },
+  hareketler: { view: 'muhasebe', tab: '' },
+};
+
+export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat, activeTab = '' }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const role = kullanici?.rol || 'yonetici';
   const tabs = MOBILE_TABS[role] || MOBILE_TABS.yonetici;
@@ -60,12 +79,22 @@ export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
       setMoreOpen(true);
       return;
     }
-    onSec(key);
+    const { view, tab = '' } = KEY_TO_VIEW[key] || { view: key };
+    onSec(view, tab);
+    setMoreOpen(false);
   };
 
   const handleMoreItemClick = (key) => {
-    onSec(key);
+    const { view, tab = '' } = KEY_TO_VIEW[key] || { view: key };
+    onSec(view, tab);
     setMoreOpen(false);
+  };
+
+  const getIsActive = (key, tabKey = '') => {
+    const { view, tab = '' } = KEY_TO_VIEW[key] || { view: key };
+    if (aktif !== view) return false;
+    if (tab) return tab === (tabKey || '');
+    return true;
   };
 
   const getIcon = (icon) => {
@@ -109,9 +138,9 @@ export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
                   className={`
                     flex flex-col items-center gap-2 rounded-xl p-4 border border-border bg-surface
                     transition-all duration-fast focus-ring
-                    ${aktif === item.key ? 'bg-accent-soft border-accent text-accent' : 'hover:bg-primary-soft/50 text-ink'}
+                    ${getIsActive(item.key, activeTab) ? 'bg-accent-soft border-accent text-accent' : 'hover:bg-primary-soft/50 text-ink'}
                   `}
-                  aria-current={aktif === item.key ? 'page' : undefined}
+                  aria-current={getIsActive(item.key, activeTab) ? 'page' : undefined}
                 >
                   {getIcon(item.icon)}
                   <span className="text-xs font-medium text-center">{item.label}</span>
@@ -136,7 +165,7 @@ export function MobilAlt({ aktif, onSec, kullanici, acik, onKapat }) {
         aria-label="Ana navigasyon"
       >
         {tabs.map((tab) => {
-          const isActive = aktif === tab.key;
+          const isActive = !tab.isMore && getIsActive(tab.key, activeTab);
           const isMore = tab.isMore;
 
           if (isMore) {

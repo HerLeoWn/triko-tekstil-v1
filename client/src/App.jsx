@@ -24,21 +24,21 @@ import { FasonculSayfa } from './components/fasoncu/FasonculSayfa.jsx';
 function getRoleTabs(rol) {
   const allTabs = {
     yonetici: [
-      { id: 'stok', label: 'Stok Özeti', icon: 'box', href: '?view=stok' },
-      { id: 'cuval', label: 'Çuvallar', icon: 'package', href: '?view=cuval' },
-      { id: 'giden', label: 'Giden Mallar', icon: 'truck', href: '?view=giden' },
-      { id: 'biten', label: 'Bitenler', icon: 'check-circle', href: '?view=biten' },
-      { id: 'gelen', label: 'Gelen Mallar', icon: 'download', href: '?view=gelen' },
-      { id: 'kullanicilar', label: 'Kullanıcılar', icon: 'users', href: '?view=kullanicilar', adminOnly: true },
+      { key: 'stok', label: 'Stok Özeti', icon: 'box', view: 'stok', tab: '' },
+      { key: 'cuval', label: 'Çuvallar', icon: 'package', view: 'cuval', tab: '' },
+      { key: 'giden', label: 'Giden Mallar', icon: 'truck', view: 'giden', tab: '' },
+      { key: 'biten', label: 'Bitenler', icon: 'check-circle', view: 'biten', tab: '' },
+      { key: 'gelen', label: 'Gelen Mallar', icon: 'download', view: 'gelen', tab: '' },
+      { key: 'kullanicilar', label: 'Kullanıcılar', icon: 'users', view: 'kullanicilar', tab: '', adminOnly: true },
     ],
     fasoncu: [
-      { id: 'bildirimler', label: 'Bildirimler', icon: 'bell', href: '?view=fasoncu&tab=bildirimler' },
-      { id: 'rotasyonlar', label: 'Rotasyonlar', icon: 'git-branch', href: '?view=fasoncu&tab=rotasyonlar' },
-      { id: 'konum', label: 'Konum', icon: 'map-pin', href: '?view=fasoncu&tab=konum' },
+      { key: 'bildirimler', label: 'Bildirimler', icon: 'bell', view: 'fasoncu', tab: 'bildirimler' },
+      { key: 'rotasyonlar', label: 'Rotasyonlar', icon: 'git-branch', view: 'fasoncu', tab: 'rotasyonlar' },
+      { key: 'konum', label: 'Konum', icon: 'map-pin', view: 'fasoncu', tab: 'konum' },
     ],
     muhasebe: [
-      { id: 'hareketler', label: 'Hareketler', icon: 'list', href: '?view=muhasebe' },
-      { id: 'ozet', label: 'Özet', icon: 'pie-chart', href: '?view=muhasebe&tab=ozet' },
+      { key: 'hareketler', label: 'Hareketler', icon: 'list', view: 'muhasebe', tab: '' },
+      { key: 'ozet', label: 'Özet', icon: 'pie-chart', view: 'muhasebe', tab: 'ozet' },
     ],
   };
   return allTabs[rol] || [];
@@ -68,16 +68,20 @@ function getPageComponent(view, tab, rol) {
 }
 
 // URL'den view ve tab parametrelerini oku
+const GECERLI_VIEW = ['stok', 'cuval', 'giden', 'biten', 'gelen', 'kullanicilar', 'fason', 'fasoncu', 'muhasebe'];
 function parseViewFromUrl() {
   const params = new URLSearchParams(window.location.search);
-  const view = params.get('view') || 'stok';
-  const tab = params.get('tab') || '';
+  let view = params.get('view') || 'stok';
+  let tab = params.get('tab') || '';
+  // Eski hatalı değerleri temizle (örn. "?view=kullanicilar" gibi string view'lar)
+  view = view.startsWith('?') ? view.replace(/^.*view=/, '') : view;
+  if (!GECERLI_VIEW.includes(view)) view = 'stok';
   return { view, tab };
 }
 
 // URL'yi güncelle (sayfa yenilemeden)
 function updateUrl(view, tab = '') {
-  const url = new URL(window.location);
+  const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set('view', view);
   if (tab) url.searchParams.set('tab', tab);
   else url.searchParams.delete('tab');
@@ -133,11 +137,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Başlangıçta URL'den view oku
+  // Başlangıçta URL'den view oku (bozuk parametreleri de temizler)
   useEffect(() => {
+    console.info('%c[triko] yeni navigasyon v2 aktif', 'color:#3d7a4f;font-weight:bold');
     const { view: initialView, tab: initialTab } = parseViewFromUrl();
     setView(initialView);
     setActiveTab(initialTab);
+    updateUrl(initialView, initialTab);
   }, []);
 
   const girdi = (k) => {
@@ -186,8 +192,8 @@ export default function App() {
 
     // Settings
     { id: 'settings-theme', label: 'Tema Değiştir', description: 'Karanlık/Aydınlık modu değiştir', category: 'Settings', action: () => {
-      document.documentElement.classList.toggle('light');
-      localStorage.setItem('theme', document.documentElement.classList.contains('light') ? 'light' : 'dark');
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem("dark-mode", String(isDark));
     }, shortcut: 'T', icon: 'sun' },
     { id: 'settings-sidebar', label: 'Kenar Çubuğu', description: 'Kenar çubuğunu aç/kapat', category: 'Settings', action: handleSidebarToggle, shortcut: 'B', icon: 'layout' },
 

@@ -79,6 +79,7 @@ export default function AppShell({
       {/* Mobile Bottom Tab Bar */}
       <MobilAlt
         aktif={currentView}
+        activeTab={activeTab}
         onSec={handleViewChange}
         kullanici={kullanici}
         acik={mobileMenuOpen}

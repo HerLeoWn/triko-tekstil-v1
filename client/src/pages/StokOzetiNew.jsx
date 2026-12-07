@@ -10,7 +10,8 @@ import { swatch } from '../renk.js';
 import CuvalSlideOver from '../components/cuval/CuvalSlideOver.jsx';
 
 function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
-  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true });
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true, q: searchQuery });
   const [cuvalFormOpen, setCuvalFormOpen] = useState(false);
   const [editingCuval, setEditingCuval] = useState(null);
 
@@ -33,7 +34,16 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
     }
   }, [run]);
 
-  // Calculate stats for cards
+  // Depo ID -> Depo Adı haritası
+  const depoMap = useMemo(() => {
+    const map = {};
+    (data.stok?.depolar || []).forEach((d) => {
+      map[String(d.id)] = d.ad;
+    });
+    return map;
+  }, [data.stok?.depolar]);
+
+  // İstatistik kartları
   const totals = useMemo(() => {
     const t = data.stok?.totals || { cuval: 0, kismi: 0, seri: 0, eksik: 0 };
     const depoSayisi = data.stok?.depolar?.length || 0;
@@ -50,7 +60,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
     value: [totals.toplamSeri, totals.tamCuval, totals.kismiCuval, totals.depoSayisi][i],
   })), [totals]);
 
-  // Color distribution for donut
+  // Renk dağılımı (Donut)
   const segments = useMemo(() => {
     const renkMap = {};
     data.stok?.groups?.forEach((g) => {
@@ -64,9 +74,9 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
       .map((r) => ({ label: r.renk, value: r.seri, color: swatch(r.renk).bg }));
   }, [data.stok?.groups]);
 
-  // Product groups for table
+  // Tablo için ürün grupları
   const urunGruplari = useMemo(() => {
-    return (data.stok?.groups || []).map((g, i) => ({
+    return (data.stok?.groups || []).map((g) => ({
       kod: g.kod,
       ad: g.ad,
       seri: g.seri,
@@ -77,21 +87,28 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
     }));
   }, [data.stok?.groups]);
 
-  // Depo cards data
+  // Depo kartları (groups listesindeki depoSeri haritasından hesaplanır)
   const depoCards = useMemo(() => {
+    const groups = data.stok?.groups || [];
+    const cuvallar = data.cuvallar || [];
     return (data.stok?.depolar || []).map((d) => {
-      const seri = d.groups?.reduce((s, g) => s + g.seri, 0) || 0;
-      const cuval = d.groups?.reduce((s, g) => s + g.cuval, 0) || 0;
+      const idStr = String(d.id);
+      const depoGroups = groups
+        .filter((g) => (g.depoSeri?.[idStr] || 0) > 0)
+        .map((g) => ({ kod: g.kod, ad: g.ad, seri: g.depoSeri[idStr] }));
+      const seri = depoGroups.reduce((s, g) => s + g.seri, 0);
+      const depoCuvallar = cuvallar.filter((c) => String(c.depoId) === idStr);
+      const cuval = depoCuvallar.filter((c) => !c.kismi).length;
       return {
         id: d.id,
         ad: d.ad,
-        sira: d.sira,
+        sira: d.sira ?? 0,
         seri,
         cuval,
-        groups: d.groups || [],
+        groups: depoGroups,
       };
     }).sort((a, b) => a.sira - b.sira);
-  }, [data.stok?.depolar]);
+  }, [data.stok?.depolar, data.stok?.groups, data.cuvallar]);
 
   const handleSilGrup = async (kod) => {
     if (!window.confirm(`"${kod}" ürün grubu ve tüm renkleri silinsin mi? Bu işlem geri alınamaz.`)) return;
@@ -107,22 +124,21 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
       <PageHeader
         title="Stok Özeti"
         subtitle="Genel stok durumu, renk dağılımı ve depo bazlı detaylar"
+        searchPlaceholder="Ürün kodu, renk veya depo ara..."
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
         actions={[
           { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
           { label: 'Yeni Çuval', onClick: handleNewCuval, variant: 'primary', icon: 'plus', shortcut: 'N C' },
         ]}
-        search={{
-          placeholder: 'Ürün kodu, renk veya depo ara...',
-          onChange: () => {},
-        }}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* Stats Cards */}
+        {/* İstatistik Kartları */}
         <StatCards cards={statCards} columns={4} className="mb-6" />
 
         <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-          {/* Left: Color Distribution */}
+          {/* Sol: Renk Dağılımı */}
           <section className="card p-5" aria-labelledby="renk-dagilim-title">
             <h2 id="renk-dagilim-title" className="mb-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
               Renk Dağılımı
@@ -139,7 +155,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             )}
           </section>
 
-          {/* Right: Product Groups Table */}
+          {/* Sağ: Ürün Grupları Tablosu */}
           <section className="card p-0" aria-labelledby="urun-gruplari-title">
             <div className="border-b border-border px-5 py-4">
               <h2 id="urun-gruplari-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
@@ -180,8 +196,8 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
                   className: 'min-w-[200px]',
                   render: (_, row) => (
                     <div className="flex flex-wrap gap-1">
-                      {Object.entries(row.depoSeri || {}).map(([depo, seri]) => (
-                        <DepoBadge key={depo} depoAdi={`${depo}: ${seri}`} />
+                      {Object.entries(row.depoSeri || {}).map(([depoId, seri]) => (
+                        <DepoBadge key={depoId} depoAdi={`${depoMap[depoId] || depoId}: ${seri}`} />
                       ))}
                     </div>
                   ),
@@ -197,7 +213,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
           </section>
         </div>
 
-        {/* Depo Cards */}
+        {/* Depo Kartları */}
         <section className="mt-6 card p-5" aria-labelledby="depo-kartlari-title">
           <h2 id="depo-kartlari-title" className="mb-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
             Depo Bazlı Stok
@@ -238,7 +254,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
           )}
         </section>
 
-        {/* Product Detail - Expandable */}
+        {/* Ürün Detayı (Depo & Renk Bazlı) */}
         <section className="mt-6 card p-5" aria-labelledby="urun-detay-title">
           <h2 id="urun-detay-title" className="mb-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
             Ürün Detayı (Depo & Renk Bazlı)
@@ -247,7 +263,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             {(data.stok?.groups || []).map((g) => (
               <details key={g.kod} className="border border-border rounded-xl overflow-hidden">
                 <summary className="cursor-pointer p-4 bg-surface/50 flex items-center justify-between">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-wrap">
                     <span className="font-semibold text-ink">{g.kod}</span>
                     <span className="text-sm text-ink-muted">{g.ad}</span>
                     <Badge variant="neutral" size="sm">{g.seri} seri</Badge>
@@ -256,29 +272,32 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
                     {g.eksik > 0 && <Badge variant="danger" size="sm">{g.eksik} eksik</Badge>}
                   </div>
                 </summary>
-                <div className="p-4 border-t border-border">
-                  {Object.entries(g.depoSeri || {}).map(([depoAdi, depoVeri]) => (
-                    <div key={depoAdi} className="mb-3 last:mb-0">
-                      <div className="flex items-center gap-2 mb-2">
-                        <DepoBadge depoAdi={depoAdi} />
-                        <span className="font-medium tabular-nums text-primary">{depoVeri.toplam || 0} seri</span>
+                <div className="p-4 border-t border-border space-y-3">
+                  {Object.entries(g.depoSeri || {}).map(([depoId, toplamSeri]) => {
+                    const renklerBuDepoda = (g.renks || []).filter((r) => (r.depoSeri?.[depoId] || 0) > 0);
+                    return (
+                      <div key={depoId} className="mb-3 last:mb-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <DepoBadge depoAdi={depoMap[depoId] || `Depo #${depoId}`} />
+                          <span className="font-medium tabular-nums text-primary">{toplamSeri} seri</span>
+                        </div>
+                        <div className="ml-6 flex flex-wrap gap-1">
+                          {renklerBuDepoda.map((r) => {
+                            const sw = swatch(r.renk);
+                            return (
+                              <span
+                                key={r.renk}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                                style={{ background: sw.bg, color: sw.fg }}
+                              >
+                                {r.renk} <b>{r.depoSeri[depoId]}</b>
+                              </span>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="ml-6 flex flex-wrap gap-1">
-                        {Object.entries(depoVeri.renkler || {}).map(([renk, seri]) => {
-                          const sw = swatch(renk);
-                          return (
-                            <span
-                              key={renk}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
-                              style={{ background: sw.bg, color: sw.fg }}
-                            >
-                              {renk} <b>{seri}</b>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </details>
             ))}
@@ -286,7 +305,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
           {(data.stok?.groups || []).length === 0 && <Empty text="Detay gösterilecek ürün yok" />}
         </section>
 
-        {/* Cuval Form SlideOver */}
+        {/* Çuval Form SlideOver */}
         <CuvalSlideOver
           isOpen={cuvalFormOpen}
           onClose={() => { setCuvalFormOpen(false); setEditingCuval(null); }}

@@ -1,0 +1,179 @@
+================================================================================
+  TRİKO TEKSTİL v1 — SORUNLAR, DEĞİŞTİRİLEN DOSYALAR ve MİMARİ ÖZETİ
+  Tarih: 07.12.2026
+================================================================================
+
+BÖLÜM 1: TESPİT EDİLEN SORUNLAR VE DURUMLARI
+--------------------------------------------------------------------------------
+
+[ÇÖZÜLDÜ] 1. Masaüstü soldaki menü (Çuvallar, Giden, Bitenler, Gelen,
+           Kullanıcılar) tıklanınca ekrana gitmiyordu, hep ana ekranda kalıyordu.
+           - KÖK NEDEN: App.jsx'teki getRoleTabs() sekmeleri
+             { href: '?view=cuval' } gibi URL string'i üretiyordu.
+             Bu string "view" olarak sayfa seçim fonksiyonuna (switch) gidiyordu;
+             switch'e tam ismiyle düşmediği için her seferinde default dalına
+             (Stok Özeti) gidiliyordu.
+           - ÇÖZÜM: Sekmeler artık { view: 'cuval', tab: '' } taşıyor,
+             Navbar ve MobilAlt bu alanları okuyor.
+
+[ÇÖZÜLDÜ] 2. Mobil "Daha Fazla" menüsü (Kullanıcılar, Bitenler, Fason)
+           - Aynı kök nedenin mobil tarafı. Mobil alt barda key'ler doğru
+             çalıştığı için "mobilde gidiyordu ama masaüstünde gitmiyordu"
+             görüntüsü oluşuyordu.
+           - ÇÖZÜM: MobilAlt.jsx'e KEY_TO_VIEW eşlemesi eklendi; her mobil
+             sekmesi { view, tab } olarak App'e iletiliyor.
+
+[ÇÖZÜLDÜ] 3. Konsoldaki React uyarısı:
+           "Each child in a list should have a unique key prop" (Navbar.jsx:141)
+           - KÖK NEDEN: Sekme objelerinde alan adı "id" idi, Navbar ise
+             key={item.key} ile render ediyordu → undefined key.
+           - ÇÖZÜM: getRoleTabs içinde id → key olarak yeniden adlandırıldı.
+
+[ÇÖZÜLDÜ] 4. Zehirli/bozuk URL parametresi:
+           "?view=%3Fview%3Dkullanicilar" (yani ?view=?view=kullanicilar)
+           - Eski bug'ın ürettiği bozuk parametre tarayıcıda kalıyordu.
+           - ÇÖZÜM: parseViewFromUrl() bozuk değerleri temizliyor,
+             GECERLI_VIEW listesi dışında kalan her şeyi 'stok'a düşürüyor.
+             Uygulama açılışında URL otomatik onarılmıyor (updateUrl ile
+             temizleniyor). Artık F5 yaptığında kaldığın sayfada kalıyorsun.
+
+[ÇÖZÜLDÜ] 5. Üretilen bundle eskiydi — client/dist yeniden derlendi
+           (son hash: index-Doz6CTtu.js). Konsola bir "gösterge" de eklendi:
+           Uygulama açılınca yeşil yazıyla "[triko] yeni navigasyon v2 aktif"
+           çıkıyorsa tarayıcın YENİ kodu çalıştırıyordur; çıkmıyorsa
+           cache'e takılı demektir (Ctrl+Shift+R / Vite sunucusunu yeniden
+           başlat).
+
+[TEŞHİS EDİLDİ, KODA DOKUNULMADI] 6. Konsoldaki 403 hataları
+           (bcbjgholdjcjblkibolbppb/background.js, /get_template_list,
+            "permission error")
+           - Bu UYGULAMANIN hatası DEĞİL. Firefox'a kurulu bir PDF
+             eklentisinin kendi arka plan istekleri. Eklentiyi devre dışı
+             bırakırsan log temizlenir.
+
+[BAŞLANMADI] 7. Koyu mod / Açık mod çalışmıyor
+           - Navbar.jsx localStorage'da "dark-mode" anahtarı kullanıyor;
+             CommandPalette (App.jsx sat. 193-196) farklı bir "theme" anahtarı
+             kullanıyor → iki ayrı sistem, biri diğeri görmediği için
+             çakışıyor/geçersiz kalıyor.
+           - Ayrıca index.css içinde .light sınıfı ve CSS değişkenlerinin
+             gerçekten renkleri yönetip yönetmediği doğrulanacak.
+           - Plan: tek anahtar (dark-mode) + tek kaynağa bağlama. Tasarım
+             bozulmadan (sadece renk değişimi) düzeltilecek.
+
+[BAŞLANMADI] 8. "Ürün Grupları" kısmından veri gelmiyor
+           - StokOzetiNew.jsx ve CuvalListeNew.jsx grup verisini
+             data.stok?.groups alanından okuyor (useTriko → GET /api/stok).
+           - İki ihtimal: (a) /api/stok cevabında "groups" alanı farklı adla
+             dönüyor (şekil uyuşmazlığı), (b) backend'de gerçekten grup verisi
+             yok. server/src/routes/stok.js kontrol edilecek.
+
+[ORİJİNAL LİSTENDEKİ DİĞERLERİ] "giden mallar, bitenler, gelen mallar,
+  kullanıcılar" sekmeleri → 1, 2, 3. maddelerdeki kök nedenin parçasıydı;
+  adım 1 ile birlikte çözüldü.
+
+
+BÖLÜM 2: DEĞİŞTİRİLEN DOSYALAR (bunlara dokundum)
+--------------------------------------------------------------------------------
+
+1. client\src\App.jsx
+   - getRoleTabs(): sekmeler artık { key, label, icon, view, tab } üretiyor
+     (eski: id + href: '?view=X' string'i)
+   - parseViewFromUrl(): bozuk/zehirli view parametrelerini temizleyen
+     savunmacı okuyucu + GECERLI_VIEW doğrulama listesi
+   - updateUrl(): temiz URL üretiyor (sayfa adı zımlamıyor, tab yalnızca
+     doluysa ekleniyor)
+   - Mount useEffect'i: açılışta URL'den view okuyor + URL'yi otomatik
+     onarıyor + "[triko] yeni navigasyon v2 aktif" konsol göstergesi basıyor
+
+2. client\src\components\layout\Navbar.jsx  (masaüstü sol menü)
+   - NAV_ITEMS: href alanları kaldırıldı, view/tab alanları kullanılıyor
+   - isActive(): item.view !== activeView ile karşılaştırıyor
+   - handleNavClick(): onViewChange(item.view, item.tab || '') çağırıyor
+   - key={item.key} uyarısı giderildi (App'teki alan adıyla uyarlandı)
+
+3. client\src\components\layout\MobilAlt.jsx  (mobil alt sekmeler + "Daha Fazla")
+   - KEY_TO_VIEW eşlemesi eklendi: her mobil sekmesi → { view, tab }
+     (örn. bildirim → fasoncu/bildirimler, ozet → muhasebe/ozet)
+   - handleTabClick / handleMoreItemClick: onSec(view, tab) çağırıyor
+   - getIsActive(key, activeTab): aktif sekme vurgusu tab'a kadar doğrulanıyor
+   - activeTab prop'u eklendi (AppShell'den geliyor)
+
+4. client\src\components\layout\AppShell.jsx  (yerleşim kabuğu)
+   - currentView state'i üstteki activeView ile senkron tutuluyor
+   - handleViewChange: hem yerel state hem üstteki onViewChange'i tetikliyor
+   - MobilAlt'a activeTab iletiliyor
+
+5. client\dist\*  (üretilmiş bundle — yeniden derlendi)
+   - index-Doz6CTtu.js / index-DdB-yn9y.css
+   - Not: Geliştirme modunda (localhost:5173) Vite kaynak koddan derler;
+     dist yalnızca üretim sunucusu (localhost:3001) için önemli.
+
+
+BÖLÜM 3: MİMARİ (değişmeden, sadece haritalama)
+--------------------------------------------------------------------------------
+
+GİRİŞ NOKTALARI
+  client\index.html → src\main.jsx → src\App.jsx
+  server\src\index.js → Express + client\dist servisi
+
+NAVİGASYON AKIŞI (ekran seçimi)
+  [Tık: Navbar butonu veya MobilAlt sekmesi]
+        │  onViewChange(view, tab)  /  onSec(view, tab)
+        ▼
+  AppShell.handleViewChange(view, tab)
+        │
+        ▼
+  App.handleViewChange(newView, newTab)
+        ├── setView / setActiveTab   (React state → ekran değişimi)
+        ├── updateUrl(view, tab)     (?view=cuval&tab=... adres çubuğuna)
+        └── setMobileMenuOpen(false)
+        ▼
+  getPageComponent(view, tab, rol) → doğru sayfa bileşenini döndürür:
+      stok        → StokOzetiNew.jsx
+      cuval       → CuvalListeNew.jsx
+      giden       → GidenMallarNew.jsx
+      biten       → BitenlerNew.jsx
+      gelen       → GelenMallarNew.jsx
+      kullanicilar→ KullanicilarNew.jsx
+      fasoncu     → FasoncuPanelNew.jsx   (tab: bildirimler/rotasyonlar/konum)
+      muhasebe    → MuhasebePanelNew.jsx   (tab: ozet/hareketler)
+
+ROL TABLOLARI: App.getRoleTabs(rol) + Navbar.NAV_ITEMS + MobilAlt.MOBILE_TABS
+  - yonetici : stok, çuvallar, giden, biten, gelen, kullanıcılar
+  - fasoncu  : bildirimler, rotasyonlar, konum
+  - muhasebe : hareketler, özet
+
+VERİ AKIŞI
+  Sayfalar → useTriko.js (hook) → api.js (fetch sarmalayıcısı)
+  → server\src\routes\* (cuvallar, giden, biten, stok, depolar, urunler,
+    hareketler, kullanicilar, rapor, mesajlar, gorevler, sifre, fasoncu,
+    bildirim, toast) → SQLite (db.js) + otomatik yedek (yedek.js) + SSE
+    canlı güncelleme (lib/sse.js)
+  - useTriko 5 sn'de bir sessiz yeniliyor; 401 → "oturum-kapandi" olayı →
+    giriş ekranına dönülür.
+
+TEMİZLEME / TEMA (bekleyen sorun 7'ye dair)
+  Navbar.jsx  → localStorage "dark-mode" + <html>.classList "light"
+  CommandPalette (App.jsx sat. 193) → localStorage "theme" + aynı sınıf
+  → İKİ ANAHTAR BİR BİRİYLE UYMUYOR (tutarlılaştırılacak)
+
+GÜVENLİK
+  auth.js (oturum/rol), yetkiKontrol, sifreHash, acil şifre sıfırlama
+  (server\src\index.js içinde SIFRE_SIFIRLA bloğu)
+
+
+BÖLÜM 4: SIRADAKİ ADIMLAR (onaylandığında)
+--------------------------------------------------------------------------------
+  Adım 2 → Tema (koyu/açık mod): tek anahtar (dark-mode), CommandPalette'deki
+           "theme" anahtarı Navbar'kınsıyla birleştirilecek; index.css içinde
+           .light sınıfı gerçekten renkleri yönetiyor mu doğrulandıktan sonra
+           tasarımı bozmadan (sadece renk geçişi) düzeltilecek.
+  Adım 3 → Ürün Grupları: server\src\routes\stok.js yanıt şekli ile
+           StokOzetiNew/CuvalListeNew'daki data.stok?.groups okuması
+           karşılaştırılacak; uyuşmazsa taraflar eşleştirilecek (data yoksa
+           backend'e bakılacak).
+  Adım 4 → Kalan küçük uyarı temizliği (console'da uygulama kaynaklı başka
+           uyarı kalırsa).
+
+================================================================================
