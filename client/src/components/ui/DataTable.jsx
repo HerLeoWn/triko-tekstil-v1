@@ -280,7 +280,7 @@ export default function DataTable({
   }
 
   return (
-    <div className={`table-container ${className}`} role="region" aria-label="Veri tablosu" tabIndex={0}>
+    <div className={`rounded-xl border border-border bg-surface-alt overflow-hidden ${className}`} role="region" aria-label="Veri tablosu">
       {/* Global Filter Toolbar */}
       {(filterable || globalFilter) && (
         <div className="p-3 border-b border-border bg-primary-soft/30 flex items-center gap-3">
@@ -309,7 +309,7 @@ export default function DataTable({
         </div>
       )}
 
-      <table className="table" role="grid">
+      <div className="w-full overflow-x-auto"><table className="table min-w-full" role="grid">
         <thead className={stickyHeader ? 'sticky top-0 z-10' : ''}>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id} role="row">

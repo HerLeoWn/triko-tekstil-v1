@@ -92,7 +92,7 @@ export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, o
       )}
 
       {moreOpen && (
-        <div className="fixed bottom-16 left-0 right-0 z-50 px-3 pb-2 lg:hidden animate-slide-in" role="dialog" aria-label="Menü">
+        <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 px-3 pb-2 lg:hidden animate-slide-in" role="dialog" aria-label="Menü">
           <div className="rounded-2xl border border-border bg-surface-alt p-4 shadow-lift space-y-4">
             <div className="flex items-center justify-between">
               <div>

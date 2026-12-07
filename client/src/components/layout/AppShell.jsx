@@ -63,15 +63,12 @@ export default function AppShell({
       {/* Main Content Area */}
       <main
         id="main-content"
-        className={`
-          transition-all duration-normal
-          lg:ml-64
-        `}
+        className={`transition-all duration-normal ${sidebarOpen ? "lg:ml-64" : "lg:ml-16"}`}
         role="main"
         tabIndex={-1}
       >
         {/* Page Header Area - rendered by each page via PageHeader component */}
-        <div className="p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-24 lg:pb-8">
+        <div className="p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
           {children}
         </div>
       </main>

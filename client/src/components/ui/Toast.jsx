@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get } from '../../lib/istek.js';
 
-const GOSTERIM_MS = 7000;
+const GOSTERIM_MS = 6000;
+const MAX_TOAST = 3;
 
-// Yeni toast kayıtlarını 10 saniyede bir çeker. Sayfa açıldığı andan önceki kayıtlar gösterilmez.
 export function useToastlar() {
   const [liste, setListe] = useState([]);
   const son = useRef(new Date().toISOString());
@@ -15,7 +15,7 @@ export function useToastlar() {
         .then((rows) => {
           if (iptal || !Array.isArray(rows) || rows.length === 0) return;
           son.current = rows[rows.length - 1].tarih;
-          setListe((e) => [...e, ...rows]);
+          setListe((e) => [...e, ...rows].slice(-MAX_TOAST));
         })
         .catch(() => {});
     };
@@ -38,19 +38,19 @@ function ToastKarti({ t, kapat }) {
   }, [t.id, kapat]);
 
   return (
-    <div className="card pointer-events-auto w-full animate-fadeUp border-l-4 border-accent p-4 shadow-lift">
+    <div className="card pointer-events-auto w-full animate-fadeUp border-l-4 border-accent p-3.5 sm:p-4 shadow-lift">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent text-sm font-bold">
           ✓
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{t.baslik}</p>
-          {t.metin && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{t.metin}</p>}
+          <p className="text-sm font-semibold text-ink">{t.baslik}</p>
+          {t.metin && <p className="mt-0.5 line-clamp-2 text-xs sm:text-sm text-ink-muted">{t.metin}</p>}
         </div>
         <button
           type="button"
           onClick={() => kapat(t.id)}
-          className="shrink-0 px-1 text-lg leading-none text-muted hover:opacity-70"
+          className="shrink-0 p-1 text-lg leading-none text-ink-muted hover:text-ink"
           aria-label="Kapat"
         >
           ×
@@ -60,12 +60,16 @@ function ToastKarti({ t, kapat }) {
   );
 }
 
-// Sağ üstte kayan toast kartları. Ekranın üstünü kapatmaz, tıklamayı engellemez.
 export function ToastKapsul({ liste, kapat }) {
   if (!liste.length) return null;
+  const gorunen = liste.slice(-MAX_TOAST);
   return (
-    <div className="pointer-events-none fixed inset-x-4 top-4 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:right-6 sm:top-6 sm:w-96">
-      {liste.map((t) => (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-3 top-3 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:right-6 sm:top-6 sm:w-96"
+    >
+      {gorunen.map((t) => (
         <ToastKarti key={t.id} t={t} kapat={kapat} />
       ))}
     </div>

@@ -1,0 +1,82 @@
+================================================================================
+  TRİKO TEKSTİL v1 — RESPONSIVE (MOBİL/TABLET) PATLAMALARI
+  Salt-okunur tarama — üç alt inceleme birleştirildi
+  Tarih: 07.12.2026
+================================================================================
+
+GLOBAL CSS (index.css, tailwind.config.js, index.html)
+--------------------------------------------------------------------------------
+src\index.html:5 — viewport meta doğru (width=device-width, initial-scale=1.0, viewport-fit=cover); theme-color sabit (#3d7a4f)
+src\tailwind.config.js:4 — content glob './src/**/*.{js,jsx}' CSS dosyalarını kapsamaz, tailwind sınıflı CSS purge edilebilir; breakpoint'ler default (custom yok)
+src\index.css:18-30 — ::-webkit-scrollbar global gizleme; mobilde kaydırılabilir alanlarda scrollbar göstermeme riski
+src\index.css:183-184 — .table-container @apply overflow-x-auto; responsive tablo sarmalayıcı iyi ama sticky thead (DataTable.jsx:313) overflow-x-auto içinde çalışmayabilir
+src\index.css:281-296 — @media (max-width:767px): input/textarea font-size:16px (iOS zoom önler), button/.btn/.btn-ghost min-height:44px, .btn-sm 40px — dokunma hedefleri iyi; [role="dialog"], .modal, .slide-over max-height:92vh/92dvh — .slide-over sınıfı SlideOver.jsx'de yok (role="dialog" yakalar), .modal da kullanılmıyor
+src\index.css:298-303 — @supports safe-area: .mobil-alt (MobilAlt.jsx:168 ✓), .fixed.bottom-0 (SlideOver.jsx:154 footer sticky bottom-0, fixed DEĞİL → selector YAKALAMAZ)
+src\index.css:306-307 — .no-scrollbar global scrollbar gizleme; SekmeCubugu.jsx:9 tab bar'da kullanılıyor, mobilde yatay scroll göstergesini kaldırır
+
+LAYOUT / UI BİLEŞENLERİ (AppShell, Navbar, MobilAlt, Modal, SlideOver, Toast, CommandPalette, Auth)
+--------------------------------------------------------------------------------
+src\components\layout\AppShell.jsx:68 — main'e `lg:ml-64` sabit; sidebar collapsed (w-16) iken içerik 256px soldan başlıyor, 64px boşluk kalıyor
+src\components\layout\AppShell.jsx:74 — main içeriğinde `pb-24 lg:pb-8` var ama mobil alt bar ~60px; safe-area-inset-bottom eklenmediği için notch'lı cihazlarda alt satır kesiliyor
+src\components\layout\Navbar.jsx:112 — `w-16`/`w-64` geçişi yapılıyor ama AppShell main `lg:ml-64` sabit; collapsed durumunda 192px fazladan boşluk
+src\components\layout\Navbar.jsx:110 — sidebar `z-50`; Modal/SlideOver/CommandPalette da `z-50`; Toast `z-[100]` — katman çakışması riski
+src\components\layout\Navbar.jsx:153 — collapsed modda `title={item.label}` native tooltip; fare ayrılsa da bazen ekranda kalıp içeriği kapatıyor
+src\components\layout\MobilAlt.jsx:95 — "Daha Fazla" paneli `bottom-16` (64px); alt bar yüksekliği + safe-area inset hesaplanmamış, panel alt barın üstüne bindiriyor
+src\components\layout\MobilAlt.jsx:168 — alt bar `fixed bottom-0 z-40`; `pb-24` (96px) yeterli görünse de `env(safe-area-inset-bottom)` sınıfı (index.css:299) sadece `.mobil-alt` ve `.fixed.bottom-0` kapsıyor, main'in `pb-` sınıfına uygulanmıyor
+src\components\ui\Modal.jsx:27 — `items-end justify-center` (bottom-sheet) sadece `sm:` öncesi; `sm:items-center` masaüstü merkezli — mobilde bottom-sheet ama `max-h-[92vh]` index.css:292 ile çakışıyor
+src\components\ui\Modal.jsx:31 — `sm:max-w-3xl` masaüstü sınırı; mobilde `w-full` ama kenarlarda 16px (p-4) boşluk kalıyor, tam genişlik yok
+src\components\ui\SlideOver.jsx:98 — className'de `w-full w-full` çift; `style={{maxWidth:width}}` inline style Tailwind'e geçmez, `w-full` ezber bozar — panel hep tam genişlik
+src\components\ui\SlideOver.jsx:101 — `width` default '720px' ama className `w-full`; mobilde `%100` isteniyorsa `max-w-full`/`w-screen` sınıfı eksik
+src\components\ui\SlideOver.jsx:154 — footer sticky bottom-0 (fixed değil) → safe-area kuralı (index.css:300) uygulamaz; alt boşluk eksik
+src\components\ui\Toast.jsx:67 — toast limiti yok; `liste.map` hepsini basar, ekran doldurup tıklamaları engelliyor
+src\components\ui\Toast.jsx:67 — mobilde `inset-x-4 top-4` (sol/sağ 16px, üst 16px); altta MobilAlt barı (z-40) varken toast `z-[100]` üstünde ama alt boşluk yok
+src\components\ui\CommandPalette.jsx:165 — mobilde `pt-16` (64px) yukarı boşluk; `max-w-2xl mx-4` dar ekranda kenarlarda 16px kalıyor, tam genişlik kullanılmıyor
+src\components\auth\GirisEkrani.jsx:28 — `Kart` -> `max-w-sm` (384px); 360px ekranda kenarlarda 8px kalıyor, input `py-2` (8px) + label = ~40px — dokunma hedefi 44px altı
+src\components\auth\KurulumEkrani.jsx:29 — aynı `Kart` + `max-w-sm`; 4 input + buton = dikey sığmama riski, kaydırma yok
+src\components\auth\SifreUnuttum.jsx:34 — `max-w-sm` kart; input `className="inp"` (py-2) — 44px dokunma hedefi sağlanmıyor
+src\components\auth\Alan.jsx:6 — `inp` sınıfı `py-2` (8px padding); mobilde minimum 44px yükseklik için `py-3`/`min-h-[44px]` gerekir
+src\components\hesap\HesapFormu.jsx:90 — zorunlu değilken `fixed inset-0 z-50` modal; mobilde kart `max-w-md` (448px) > 360px, kenarlardan taşır
+src\App.jsx:248 — "Hesabım" butonu `fixed bottom-4 right-4 z-40`; MobilAlt bar `fixed bottom-0 z-40` ~60px — buton barın tam üstüne (bottom-4 = 16px) bindiriyor
+src\App.jsx:248 — buton `lg:block` gizli ama tablet (768-1023px) `lg` (1024px) altındaysa görünüyor; MobilAlt `lg:hidden` — tablet çakışması
+
+SAYFALAR VE SAYFA-İÇİ BİLEŞENLER (StokOzetiNew, CuvalListeNew, GidenMallarNew, BitenlerNew, GelenMallarNew, FasoncuPanelNew, MuhasebePanelNew, KullanicilarNew, CuvalSlideOver, DataTable, StatCards, Badge, PageHeader)
+--------------------------------------------------------------------------------
+client/src/components/ui/SlideOver.jsx:10 — Default width="720px" exceeds mobile viewport (360-430px)
+client/src/components/ui/SlideOver.jsx:89 — Mobile overlay only hidden on lg:hidden (1024px+), panel remains full-width on mobile without responsive width adjustment
+client/src/components/ui/SlideOver.jsx:98 — Fixed panel positioning right-0 top-0 h-full with no mobile width constraint
+client/src/components/ui/DataTable.jsx:1-407 — TanStack Table implementation lacks built-in horizontal scroll container (no overflow-x-auto wrapper), sticky header at line 313 without horizontal scroll sync
+client/src/components/ui/StatCards.jsx:1 — 4-column grid (columns={4}) forces horizontal overflow on mobile (<640px) with no responsive column reduction
+client/src/pages/FasoncuPanelNew.jsx:340 — Stat cards grid sm:grid-cols-2 lg:grid-cols-4 causes overflow on mobile
+client/src/pages/FasoncuPanelNew.jsx:541-557 — DataTable with 7 columns using min-w-* (min-w-[120px] through min-w-[150px]) and whitespace-nowrap without truncation
+client/src/pages/FasoncuPanelNew.jsx:572 — SlideOver width="540px" exceeds mobile viewport
+client/src/pages/FasoncuPanelNew.jsx:637 — SlideOver width="440px" exceeds mobile viewport
+client/src/pages/FasoncuPanelNew.jsx:670 — SlideOver width="480px" exceeds mobile viewport
+client/src/pages/StokOzetiNew.jsx:138 — StatCards columns={4} forces 4-column layout on mobile
+client/src/pages/StokOzetiNew.jsx:165-204 — DataTable with 8 columns using min-w-* (min-w-[80px] through min-w-[200px]) and whitespace-nowrap without truncation/ellipsis
+client/src/pages/StokOzetiNew.jsx:309 — CuvalSlideOver width="800px" completely unusable on mobile/tablet
+client/src/pages/StokOzetiNew.jsx:197-202 — Depo Dağılımı column renders DepoBadge components without truncation for long depo names
+client/src/pages/GelenMallarNew.jsx:120 — Stat cards grid sm:grid-cols-2 lg:grid-cols-4 causes overflow on mobile
+client/src/pages/GelenMallarNew.jsx:145-172 — DataTable with 8 columns using whitespace-nowrap on multiple columns without truncation
+client/src/pages/GelenMallarNew.jsx:183-196 — Action buttons (Onayla/Reddet) at 44px minimum but icon-only buttons smaller
+client/src/pages/MuhasebePanelNew.jsx:135 — StatCards with 4 cards on mobile
+client/src/pages/MuhasebePanelNew.jsx:138 — Depo özet grid sm:grid-cols-2 lg:grid-cols-4 causes overflow
+client/src/pages/MuhasebePanelNew.jsx:154-181 — DataTable with 11 columns using min-w-* (min-w-[70px] through min-w-[180px]) and whitespace-nowrap without truncation
+client/src/components/cuval/CuvalSlideOver.jsx:222 — Fixed width="800px" completely unusable on mobile/tablet
+client/src/components/cuval/CuvalSlideOver.jsx:183 — Complex responsive grid md:grid-cols-[1fr_1.3fr_150px_110px_110px_110px_110px_110px] breaks on tablet
+client/src/components/cuval/CuvalSlideOver.jsx: — ParcaEditor and ExtraPanel nested components inherit fixed width constraints
+client/src/pages/CuvalListeNew.jsx:168 — Responsive stat grid grid-cols-2 sm:grid-cols-4 works but tight on mobile
+client/src/pages/CuvalListeNew.jsx:187 — Native table correctly uses overflow-x-auto wrapper (good pattern)
+client/src/pages/CuvalListeNew.jsx: — Expandable depo sections may cause layout shift on mobile
+client/src/pages/KullanicilarNew.jsx:96 — 5-column stat grid sm:grid-cols-2 lg:grid-cols-5 exceeds mobile width
+client/src/pages/KullanicilarNew.jsx:126 — DataTable with multiple min-w-* columns and whitespace-nowrap
+client/src/pages/KullanicilarNew.jsx:257 — SlideOver width="500px" exceeds mobile viewport
+client/src/pages/KullanicilarNew.jsx: — Dual view (table/cards) but cards view not fully responsive
+client/src/pages/GidenMallarNew.jsx:130 — Stat cards grid sm:grid-cols-2 lg:grid-cols-4 causes overflow on mobile
+client/src/pages/GidenMallarNew.jsx:165 — DataTable with 13 columns (select + 12 data) using min-w-* and whitespace-nowrap, NO horizontal scroll wrapper at all
+client/src/pages/GidenMallarNew.jsx: — Dual view (table/cards) but table view has no overflow handling
+client/src/pages/BitenlerNew.jsx:56 — Stat grid grid-cols-2 sm:grid-cols-4 works but tight
+client/src/pages/BitenlerNew.jsx:93 — Native table correctly uses overflow-x-auto wrapper (good pattern)
+client/src/pages/BitenlerNew.jsx: — Expandable sections with nested tables may overflow on mobile
+client/src/components/ui/Badge.jsx: — Touch targets for icon buttons (p-1.5 = ~24px) below 44px minimum
+client/src/components/ui/DataTable.jsx: — Checkbox inputs for row selection below 44px touch target
+client/src/components/ui/PageHeader.jsx: — Search input and action buttons may not meet 44px touch target on mobile
