@@ -204,14 +204,7 @@ export default function Navbar({
           )}
         </nav>
 
-        {/* Collapsed tooltip hint */}
-        {collapsed && !mobileOpen && (
-          <div className="absolute left-full top-16 z-50 mt-2 w-48 animate-slide-in" role="tooltip">
-            <div className="rounded-xl border border-border bg-surface-alt p-2 shadow-lift">
-              <p className="text-[11px] text-center text-ink-muted">Menüyü genişletmek için ok ikonuna tıklayın</p>
-            </div>
-          </div>
-        )}
+        
       </aside>
 
       

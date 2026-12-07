@@ -28,7 +28,7 @@ export function Modal({ title, onClose, onSave, children }) {
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-lift sm:max-w-3xl sm:rounded-2xl"
+        className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-surface-alt shadow-lift sm:max-w-3xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">

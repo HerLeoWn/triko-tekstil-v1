@@ -24,7 +24,7 @@ export function UrunArama({ label, placeholder, value, urunler, onChange, onPick
         />
       </Field>
       {acik && oneriler.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-white shadow-lift">
+        <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface-alt shadow-lift">
           {oneriler.map((u) => (
             <li key={u.kod}>
               <button

@@ -26,7 +26,7 @@ export default function SevkiyatForm({
   loading = false,
   submitting = false,
 }) {
-  const [tarih, setTarih] = useState(initialData.tarih || new Date().toISOString().split('T')[0]);
+  const [tarih, setTarih] = useState(initialData.tarih || new Date().toLocaleDateString('sv-SE'));
   const [saat, setSaat] = useState(initialData.saat || new Date().toTimeString().slice(0, 5));
   const [arac, setArac] = useState(initialData.arac || '');
   const [not, setNot] = useState(initialData.not || '');
@@ -76,7 +76,7 @@ export default function SevkiyatForm({
     // Clear error for this field
     setErrors((prev) => {
       const next = { ...prev };
-      delete next[`${field}_${index}`];
+      delete next[`${field}_${index}`]; delete next[`depo_${index}`]; delete next[`urun_${index}`]; delete next[`miktar_${index}`];
       return next;
     });
   }, []);

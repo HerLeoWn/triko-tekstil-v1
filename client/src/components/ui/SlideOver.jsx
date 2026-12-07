@@ -95,10 +95,10 @@ export default function SlideOver({
       <aside
         ref={panelRef}
         className={`
-          fixed right-0 top-0 h-full w-full max-w-[${width}] bg-surface-alt border-l border-border shadow-lift
+          fixed right-0 top-0 h-full w-full w-full bg-surface-alt border-l border-border shadow-lift
           animate-slide-in
           ${className}
-        `}
+        `} style={{ maxWidth: width || "520px" }}
         role="document"
         tabIndex={-1}
       >

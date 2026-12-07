@@ -276,14 +276,7 @@
 }
 
 /* ===== Responsive ===== */
-@media (max-width: 1023px) {
-  table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-}
+/* Tablolar kendi overflow-x-auto sarmalayicisi icinde kaydirilir */
 
 @media (max-width: 767px) {
   input, select, textarea {
