@@ -595,11 +595,16 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                           : "Hazır veya yakın dükkanlardan hangisine gideceğinizi seçin, konumunuzdan otomatik rota açılsın."}
                       </p>
                     </div>
-                    {seciliDurak && (
-                      <button type="button" onClick={() => hedefSec("")} className="btn-ghost btn-sm text-xs">
-                        Hedefi Değiştir
+                    <div className="flex items-center gap-2">
+                      {seciliDurak && (
+                        <button type="button" onClick={() => hedefSec("")} className="btn-ghost btn-sm text-xs">
+                          Hedefi Değiştir
+                        </button>
+                      )}
+                      <button type="button" onClick={() => handleRotaModalAc(null)} className="btn btn-sm text-xs">
+                        + Rota Ekle
                       </button>
-                    )}
+                    </div>
                   </div>
 
                   <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -628,12 +633,14 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2 pt-1">
+                          <div className="flex items-center gap-1.5 pt-1">
                             <button
                               type="button"
                               onClick={() => hedefSec(d.id)}
-                              className={`btn-sm flex-1 text-xs font-semibold rounded-lg py-1.5 transition-colors ${
-                                buSecili ? "bg-primary text-white" : "bg-primary-soft text-primary hover:bg-primary hover:text-white"
+                              className={`btn-sm flex-1 text-xs font-semibold rounded-lg py-1.5 transition-all ${
+                                buSecili
+                                  ? "btn shadow-soft"
+                                  : "border border-border bg-surface-alt text-ink hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
                               }`}
                             >
                               {buSecili ? "✓ Seçili Hedef" : "Buna Gidiyorum"}
@@ -643,10 +650,29 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => hedefSec(d.id)}
-                              className="btn-ghost btn-sm text-xs shrink-0"
+                              className="btn-ghost btn-sm text-xs shrink-0 px-2.5"
                             >
                               Rota ↗
                             </a>
+                            <button
+                              type="button"
+                              onClick={() => handleRotaModalAc(d)}
+                              className="btn-ghost btn-sm text-xs shrink-0 px-2"
+                              title="Rotayı düzenle"
+                            >
+                              Düzenle
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (buSecili) hedefSec("");
+                                handleRotaSil(d.id);
+                              }}
+                              className="btn-ghost btn-sm text-xs text-danger hover:bg-danger-soft shrink-0 px-2"
+                              title="Rotadan çıkart"
+                            >
+                              Sil
+                            </button>
                           </div>
                         </div>
                       );
