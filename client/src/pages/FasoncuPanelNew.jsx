@@ -238,6 +238,8 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const [gpsDurum, setGpsDurum] = useState('bekliyor');
   const [simdi, setSimdi] = useState(Date.now());
   const [etaModalOpen, setEtaModalOpen] = useState(false);
+  const [confirmModal, setConfirmModal] = useState(null); // { title, description, confirmText, onConfirm }
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [etaDakika, setEtaDakika] = useState(15);
   const [aktifEta, setAktifEta] = useState(null);
   const [seciliHedefId, setSeciliHedefId] = useState(() => localStorage.getItem("triko_fasoncu_hedef_id") || "");
@@ -442,25 +444,33 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
     }
   };
 
-  const handleRotaSil = async (id) => {
-    if (!window.confirm('Bu dükkan/rotasyon silinsin mi?')) return;
-    try {
-      await api.del(`/api/fasoncu/rotalar/${id}`);
-      await trikoRefresh();
-    } catch (err) {
-      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
-    }
+  const handleRotaSil = (id, ad = "") => {
+    setConfirmModal({
+      title: "Rotayı Sil",
+      description: ad
+        ? `"${ad}" durağını rotasyon listesinden kalıcı olarak silmek istediğinize emin misiniz?`
+        : "Bu dükkan/rotasyon kaydını kalıcı olarak silmek istediğinize emin misiniz?",
+      confirmText: "Evet, Sil",
+      onConfirm: async () => {
+        await api.del(`/api/fasoncu/rotalar/${id}`);
+        if (String(id) === String(seciliHedefId)) hedefSec("");
+        await trikoRefresh();
+        if (window.trikoToast) window.trikoToast("Rota silindi");
+      },
+    });
   };
 
-  const handleBildirimSil = async (id) => {
-    if (!window.confirm('Bu mal bildirimi silinsin mi?')) return;
-    try {
-      await (api.del ? api.del(`/api/gelen/${id}`) : api.delete(`/api/gelen/${id}`));
-      await trikoRefresh();
-      if (window.trikoToast) window.trikoToast('Bildirim silindi');
-    } catch (err) {
-      (window.trikoToast ? (m) => window.trikoToast(m, "Uyarı") : alert)(err.message);
-    }
+  const handleBildirimSil = (id) => {
+    setConfirmModal({
+      title: "Mal Bildirimini Sil",
+      description: "Bu mal bildirimi kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
+      confirmText: "Evet, Sil",
+      onConfirm: async () => {
+        await (api.del ? api.del(`/api/gelen/${id}`) : api.delete(`/api/gelen/${id}`));
+        await trikoRefresh();
+        if (window.trikoToast) window.trikoToast("Bildirim silindi");
+      },
+    });
   };
 
   // Gelen mal bildirimleri
@@ -712,7 +722,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                               type="button"
                               onClick={() => {
                                 if (buSecili) hedefSec("");
-                                handleRotaSil(d.id);
+                                handleRotaSil(d.id, d.ad);
                               }}
                               className="btn-ghost btn-sm text-xs text-danger hover:bg-danger-soft px-2"
                             >
@@ -920,7 +930,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
 
                           <button
                             type="button"
-                            onClick={() => handleRotaSil(r.id)}
+                            onClick={() => handleRotaSil(r.id, r.ad)}
                             className="btn-ghost btn-sm text-danger"
                           >
                             Sil
@@ -1151,6 +1161,66 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
             </div>
           </form>
         </SlideOver>
+        {/* PROFESYONEL ONAY MODALI (window.confirm yerine) */}
+        {confirmModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn"
+            onClick={() => !confirmLoading && setConfirmModal(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-modal-title"
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-border bg-surface-alt p-6 shadow-2xl space-y-4 animate-fadeUp"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger-soft text-danger">
+                  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 id="confirm-modal-title" className="text-base font-bold text-ink">
+                    {confirmModal.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                    {confirmModal.description}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={confirmLoading}
+                  onClick={() => setConfirmModal(null)}
+                  className="btn-ghost btn-sm px-4 py-2 text-sm"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmLoading}
+                  onClick={async () => {
+                    setConfirmLoading(true);
+                    try {
+                      await confirmModal.onConfirm();
+                      setConfirmModal(null);
+                    } catch (err) {
+                      if (window.trikoToast) window.trikoToast(err.message, "Uyarı");
+                    } finally {
+                      setConfirmLoading(false);
+                    }
+                  }}
+                  className="btn-danger btn-sm px-4 py-2 text-sm font-semibold rounded-xl"
+                >
+                  {confirmLoading ? "Siliniyor..." : (confirmModal.confirmText || "Sil")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
