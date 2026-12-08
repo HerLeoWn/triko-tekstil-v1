@@ -11,45 +11,72 @@ function MuhasebePanelSayfa({ activeTab }) {
   const [filterTip, setFilterTip] = useState('tum');
   const [seciliDepo, setSeciliDepo] = useState('');
 
-  // Anlık depo + ürün + renk kırılımı (aktif çuvallar üzerinden)
+  // Anlık depo + ürün + renk kırılımı (data.stok.depolar ve data.cuvallar üzerinden)
   const anlikStokListesi = useMemo(() => {
-    const map = {};
-    (data.cuvallar || []).forEach((c) => {
-      if (c.durum && c.durum !== 'aktif') return;
-      const depoAd = c.depo_ad || c.depo || 'Belirsiz Depo';
-      const kod = c.kod || '-';
-      const urunAd = c.ad || c.urun_ad || '';
-      const renk = c.renk || '-';
-      const seri = Number(c.seri ?? c.kalan_seri ?? 0);
-      const tam = c.kismi ? 0 : 1;
-      const kismiSeri = c.kismi ? seri : 0;
+    const liste = [];
+    const depolar = Array.isArray(data.stok?.depolar) ? data.stok.depolar : [];
 
-      if (seri <= 0) return;
+    if (depolar.length > 0) {
+      depolar.forEach((d) => {
+        const depoAd = d.ad || d.depo || 'Belirsiz Depo';
+        (d.groups || []).forEach((g) => {
+          const renkEntries = Object.entries(g.renkler || {});
+          if (renkEntries.length > 0) {
+            renkEntries.forEach(([renk, seriVal]) => {
+              const seri = Number(seriVal) || 0;
+              if (seri <= 0) return;
+              liste.push({
+                id: `${depoAd}__${g.kod}__${renk}`,
+                depo: depoAd,
+                kod: g.kod || '-',
+                urunAd: g.ad || '-',
+                renk,
+                toplamSeri: seri,
+                cuvalSayisi: Number(g.cuval) || 0,
+                kismiSeri: Number(g.kismi) || 0,
+              });
+            });
+          } else if ((Number(g.seri) || 0) > 0) {
+            liste.push({
+              id: `${depoAd}__${g.kod}__genel`,
+              depo: depoAd,
+              kod: g.kod || '-',
+              urunAd: g.ad || '-',
+              renk: '-',
+              toplamSeri: Number(g.seri) || 0,
+              cuvalSayisi: Number(g.cuval) || 0,
+              kismiSeri: Number(g.kismi) || 0,
+            });
+          }
+        });
+      });
+    } else {
+      const map = {};
+      (data.cuvallar || []).forEach((c) => {
+        if (c.durum && c.durum !== 'aktif') return;
+        const depoAd = c.depo_ad || c.depo || 'Belirsiz Depo';
+        const kod = c.kod || '-';
+        const urunAd = c.ad || c.urun_ad || '';
+        const renk = c.renk || '-';
+        const seri = Number(c.seri ?? c.kalan_seri ?? 0);
+        if (seri <= 0) return;
+        const key = `${depoAd}__${kod}__${renk}`;
+        if (!map[key]) {
+          map[key] = { id: key, depo: depoAd, kod, urunAd, renk, toplamSeri: 0, cuvalSayisi: 0, kismiSeri: 0 };
+        }
+        map[key].toplamSeri += seri;
+        map[key].cuvalSayisi += c.kismi ? 0 : 1;
+        map[key].kismiSeri += c.kismi ? seri : 0;
+      });
+      liste.push(...Object.values(map));
+    }
 
-      const key = `${depoAd}__${kod}__${renk}`;
-      if (!map[key]) {
-        map[key] = {
-          id: key,
-          depo: depoAd,
-          kod,
-          urunAd,
-          renk,
-          toplamSeri: 0,
-          cuvalSayisi: 0,
-          kismiSeri: 0,
-        };
-      }
-      map[key].toplamSeri += seri;
-      map[key].cuvalSayisi += tam;
-      map[key].kismiSeri += kismiSeri;
-    });
-
-    return Object.values(map).sort((a, b) => {
+    return liste.sort((a, b) => {
       if (a.depo !== b.depo) return a.depo.localeCompare(b.depo, 'tr');
       if (a.kod !== b.kod) return a.kod.localeCompare(b.kod, 'tr');
       return b.toplamSeri - a.toplamSeri;
     });
-  }, [data.cuvallar]);
+  }, [data.stok, data.cuvallar]);
 
   const filtrelenmisStok = useMemo(() => {
     if (!seciliDepo) return anlikStokListesi;
