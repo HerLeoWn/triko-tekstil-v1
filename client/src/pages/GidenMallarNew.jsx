@@ -332,7 +332,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
           onSubmit={handleSevkiyatSubmit}
           initialData={editingSevkiyat || {}}
           depolar={data.depolar || []}
-          urunler={data.urunler || []}
+          stokData={data.stok}
           loading={canli}
           submitting={false}
         />

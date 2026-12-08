@@ -1,12 +1,13 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Plus, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import SlideOver from '../ui/SlideOver';
+import { api } from '../../api.js';
+import { swatch } from '../../renk.js';
 
 const DEFAULT_KALEM = {
   depoId: '',
   depoAdi: '',
-  urunId: '',
-  urunKodu: '',
+  kod: '',
   urunAdi: '',
   renk: '',
   gidenSeri: '',
@@ -20,31 +21,90 @@ export default function SevkiyatForm({
   onSubmit,
   initialData = {},
   depolar = [],
-  urunler = [],
+  stokData = null,
   loading = false,
   submitting = false,
 }) {
   const [tarih, setTarih] = useState(initialData.tarih || new Date().toLocaleDateString('sv-SE'));
   const [saat, setSaat] = useState(initialData.saat || new Date().toTimeString().slice(0, 5));
-  const [kalemler, setKalemler] = useState(
-    initialData.kalemler?.length
-      ? initialData.kalemler.map((k) => ({
-          ...DEFAULT_KALEM,
-          ...k,
-          gidenSeri: k.gidenSeri ?? k.seri ?? '',
-          cuvalIciSeri: k.cuvalIciSeri ?? 10,
-          askilik: Boolean(k.askilik),
-        }))
-      : [{ ...DEFAULT_KALEM }]
-  );
+  const [canliStok, setCanliStok] = useState(stokData);
+  const [kalemler, setKalemler] = useState([{ ...DEFAULT_KALEM }]);
   const [errors, setErrors] = useState({});
 
+  // Form her açıldığında en güncel anlık stoğu çek
+  useEffect(() => {
+    if (!isOpen) return;
+    if (stokData) setCanliStok(stokData);
+    api.get('/api/stok').then(setCanliStok).catch(() => {});
+  }, [isOpen, stokData]);
+
+  // Düzenleme modunda initialData varsa doldur
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialData && initialData.id) {
+      setTarih(initialData.tarih || new Date().toLocaleDateString('sv-SE'));
+      setSaat(initialData.saat || new Date().toTimeString().slice(0, 5));
+      const eslesenDepo = depolar.find(
+        (d) => d.ad === initialData.depo || String(d.id) === String(initialData.depo_id)
+      );
+      setKalemler([
+        {
+          depoId: eslesenDepo ? String(eslesenDepo.id) : '',
+          depoAdi: eslesenDepo?.ad || initialData.depo || '',
+          kod: initialData.urun || initialData.kod || '',
+          urunAdi: '',
+          renk: initialData.renk && initialData.renk !== '-' ? initialData.renk : '',
+          gidenSeri: initialData.toplamSeri || initialData.seri || '',
+          cuvalIciSeri: initialData.cuvalIci || 10,
+          askilik: String(initialData.ozet || '').toLowerCase().includes('askılık: evet'),
+        },
+      ]);
+    } else {
+      setTarih(new Date().toLocaleDateString('sv-SE'));
+      setSaat(new Date().toTimeString().slice(0, 5));
+      setKalemler([{ ...DEFAULT_KALEM }]);
+    }
+    setErrors({});
+  }, [isOpen, initialData, depolar]);
+
+  const depoListesi = useMemo(() => {
+    const kaynak = canliStok?.depolar?.length ? canliStok.depolar : depolar;
+    return [...kaynak].sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0));
+  }, [canliStok, depolar]);
+
+  const stokGruplari = useMemo(() => canliStok?.groups || [], [canliStok]);
+
+  // Seçili depoda stoğu olan ürünleri getir
   const getUrunlerForDepo = useCallback(
     (depoId) => {
-      if (!depoId) return urunler;
-      return urunler.filter((u) => String(u.depoId) === String(depoId) || !u.depoId);
+      if (!depoId) return [];
+      return stokGruplari
+        .filter((g) => Number(g.depoSeri?.[String(depoId)] || 0) > 0)
+        .map((g) => ({
+          kod: g.kod,
+          ad: g.ad || '',
+          depoSeri: Number(g.depoSeri?.[String(depoId)] || 0),
+          renks: g.renks || [],
+        }));
     },
-    [urunler]
+    [stokGruplari]
+  );
+
+  // Seçili depo + ürüne ait stoktaki renkleri getir
+  const getRenklerForUrun = useCallback(
+    (depoId, kod) => {
+      if (!depoId || !kod) return [];
+      const grup = stokGruplari.find((g) => g.kod.toLowerCase() === kod.trim().toLowerCase());
+      if (!grup) return [];
+      return (grup.renks || [])
+        .map((r) => ({
+          renk: r.renk,
+          mevcutSeri: Number(r.depoSeri?.[String(depoId)] || 0),
+        }))
+        .filter((r) => r.mevcutSeri > 0)
+        .sort((a, b) => b.mevcutSeri - a.mevcutSeri);
+    },
+    [stokGruplari]
   );
 
   const validate = useCallback(() => {
@@ -53,18 +113,39 @@ export default function SevkiyatForm({
     if (!tarih) newErrors.tarih = 'Tarih zorunludur';
     if (!saat) newErrors.saat = 'Saat zorunludur';
 
+    // Aynı depo + kod + renk toplam isteğini hesapla (birden fazla satır girilirse stok aşımı olmasın)
+    const toplamIstek = {};
+    kalemler.forEach((k) => {
+      if (k.depoId && k.kod && k.renk && Number(k.gidenSeri) > 0) {
+        const key = `${k.depoId}__${k.kod.toLowerCase()}__${k.renk.toLowerCase()}`;
+        toplamIstek[key] = (toplamIstek[key] || 0) + Number(k.gidenSeri);
+      }
+    });
+
     kalemler.forEach((kalem, idx) => {
       if (!kalem.depoId) newErrors[`depo_${idx}`] = 'Depo seçiniz';
-      if (!kalem.urunId) newErrors[`urun_${idx}`] = 'Ürün seçiniz';
+      if (!kalem.kod) newErrors[`urun_${idx}`] = 'Ürün seçiniz';
+      if (!kalem.renk) newErrors[`renk_${idx}`] = 'Renk seçiniz';
+
       const seriSayisi = Number(kalem.gidenSeri) || 0;
-      if (seriSayisi <= 0) newErrors[`miktar_${idx}`] = 'Giden seri giriniz';
+      if (seriSayisi <= 0) {
+        newErrors[`miktar_${idx}`] = 'Giden seri giriniz';
+      } else if (!initialData?.id && kalem.depoId && kalem.kod && kalem.renk) {
+        const renkList = getRenklerForUrun(kalem.depoId, kalem.kod);
+        const eslesen = renkList.find((r) => r.renk.toLowerCase() === kalem.renk.toLowerCase());
+        const mevcut = eslesen ? eslesen.mevcutSeri : 0;
+        const key = `${kalem.depoId}__${kalem.kod.toLowerCase()}__${kalem.renk.toLowerCase()}`;
+        if (toplamIstek[key] > mevcut) {
+          newErrors[`miktar_${idx}`] = `Stokta yalnızca ${mevcut} seri var`;
+        }
+      }
     });
 
     if (kalemler.length === 0) newErrors.kalemler = 'En az bir kalem ekleyiniz';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [tarih, saat, kalemler]);
+  }, [tarih, saat, kalemler, getRenklerForUrun, initialData]);
 
   const addKalem = useCallback(() => {
     setKalemler((prev) => [...prev, { ...DEFAULT_KALEM }]);
@@ -80,6 +161,7 @@ export default function SevkiyatForm({
       const next = { ...prev };
       delete next[`depo_${index}`];
       delete next[`urun_${index}`];
+      delete next[`renk_${index}`];
       delete next[`miktar_${index}`];
       return next;
     });
@@ -90,42 +172,57 @@ export default function SevkiyatForm({
       e.preventDefault();
       if (!validate()) return;
 
-      const payload = {
-        tarih,
-        saat,
-        arac: '',
-        not: '',
-        kalemler: kalemler.map((k) => {
-          const toplamSeri = Number(k.gidenSeri) || 0;
-          const cuvalIci = Number(k.cuvalIciSeri) || 0;
-          const tamCuval = cuvalIci > 0 ? Math.floor(toplamSeri / cuvalIci) : 0;
-          const kismiSeri = cuvalIci > 0 ? toplamSeri % cuvalIci : toplamSeri;
+      // Düzenleme modunda tekli kayıt güncellemesi
+      if (initialData && initialData.id) {
+        const k = kalemler[0];
+        onSubmit?.({
+          kod: k.kod.trim(),
+          renk: k.renk.trim(),
+          seri: Number(k.gidenSeri) || 0,
+          depoId: Number(k.depoId),
+          cuvalIci: Number(k.cuvalIciSeri) || 0,
+          askilik: Boolean(k.askilik),
+        });
+        return;
+      }
 
-          return {
-            depo_id: k.depoId,
-            urun_id: k.urunId,
-            seri: cuvalIci > 0 ? cuvalIci : toplamSeri,
-            cuval: tamCuval,
-            kismi: kismiSeri,
-            toplam_seri: toplamSeri,
-            cuval_ici_seri: cuvalIci,
-            askilik: k.askilik,
-            not: `Askılık: ${k.askilik ? 'Evet' : 'Hayır'}${cuvalIci > 0 ? ` · Çuval içi: ${cuvalIci} seri` : ''}`,
-          };
-        }),
-      };
+      // Yeni sevkiyat: Aynı (kod + depoId) kalemlerini grupla ve stok: true ile göndererek otomatik stoktan düş
+      const grupMap = new Map();
+      kalemler.forEach((k) => {
+        const gKey = `${k.depoId}__${k.kod.trim().toLowerCase()}`;
+        if (!grupMap.has(gKey)) {
+          grupMap.set(gKey, {
+            kod: k.kod.trim(),
+            depoId: Number(k.depoId),
+            satirlar: [],
+          });
+        }
+        const gidenSeri = Number(k.gidenSeri) || 0;
+        const cuvalIci = Number(k.cuvalIciSeri) || 0;
+        grupMap.get(gKey).satirlar.push({
+          renk: k.renk.trim(),
+          seri: gidenSeri,
+          stok: true, // Otomatik stoktan düş
+          cuvalIciSeri: cuvalIci,
+          askilik: Boolean(k.askilik),
+          ozet: `Çuval içi: ${cuvalIci} seri · Askılık: ${k.askilik ? 'Evet' : 'Hayır'}`,
+        });
+      });
 
-      onSubmit?.(payload);
+      onSubmit?.({
+        tarih: `${tarih}T${saat}`,
+        gruplar: Array.from(grupMap.values()),
+      });
     },
-    [tarih, saat, kalemler, validate, onSubmit]
+    [tarih, saat, kalemler, validate, onSubmit, initialData]
   );
 
   return (
     <SlideOver
       isOpen={isOpen}
       onClose={onClose}
-      title="Yeni Sevkiyat"
-      width="720px"
+      title={initialData?.id ? 'Sevkiyatı Düzenle' : 'Yeni Sevkiyat'}
+      width="760px"
       footer={
         <div className="flex w-full justify-end gap-3">
           <button
@@ -143,7 +240,7 @@ export default function SevkiyatForm({
             className="btn"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {submitting ? 'Kaydediliyor...' : 'Kaydet'}
+            {submitting ? 'Kaydediliyor...' : 'Kaydet ve Stoktan Düş'}
           </button>
         </div>
       }
@@ -160,9 +257,8 @@ export default function SevkiyatForm({
               onChange={(e) => setTarih(e.target.value)}
               className={`inp ${errors.tarih ? 'border-danger' : ''}`}
               required
-              aria-invalid={!!errors.tarih}
             />
-            {errors.tarih && <p className="text-xs text-danger" role="alert">{errors.tarih}</p>}
+            {errors.tarih && <p className="text-xs text-danger">{errors.tarih}</p>}
           </div>
 
           <div className="input-group">
@@ -174,24 +270,30 @@ export default function SevkiyatForm({
               onChange={(e) => setSaat(e.target.value)}
               className={`inp ${errors.saat ? 'border-danger' : ''}`}
               required
-              aria-invalid={!!errors.saat}
             />
-            {errors.saat && <p className="text-xs text-danger" role="alert">{errors.saat}</p>}
+            {errors.saat && <p className="text-xs text-danger">{errors.saat}</p>}
           </div>
         </div>
 
         {/* Sevkiyat Kalemleri */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="section-title">Sevkiyat Kalemleri</h3>
-            <button
-              type="button"
-              onClick={addKalem}
-              className="btn btn-sm gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Satır Ekle</span>
-            </button>
+            <div>
+              <h3 className="section-title">Sevkiyat Kalemleri</h3>
+              <p className="text-xs text-ink-muted">
+                Seçilen depo, ürün ve renkteki seri adedi kaydedildiğinde stoktan otomatik düşülür
+              </p>
+            </div>
+            {!initialData?.id && (
+              <button
+                type="button"
+                onClick={addKalem}
+                className="btn btn-sm gap-1.5 shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Satır Ekle</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-3" role="list" aria-label="Sevkiyat kalemleri">
@@ -200,12 +302,13 @@ export default function SevkiyatForm({
                 key={idx}
                 index={idx}
                 kalem={kalem}
-                depolar={depolar}
+                depolar={depoListesi}
                 urunler={getUrunlerForDepo(kalem.depoId)}
+                renkler={getRenklerForUrun(kalem.depoId, kalem.kod)}
                 errors={errors}
                 onUpdate={updateKalem}
                 onRemove={() => removeKalem(idx)}
-                canRemove={kalemler.length > 1}
+                canRemove={!initialData?.id && kalemler.length > 1}
               />
             ))}
           </div>
@@ -215,7 +318,7 @@ export default function SevkiyatForm({
           <div className="p-3 rounded-lg bg-danger-soft border border-danger text-danger text-sm" role="alert">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>Lütfen zorunlu alanları (Depo, Ürün ve Giden Seri) doldurun.</span>
+              <span>Lütfen seçili depo ve renk stok miktarlarını kontrol edin.</span>
             </div>
           </div>
         )}
@@ -224,10 +327,14 @@ export default function SevkiyatForm({
   );
 }
 
-function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, canRemove }) {
+function KalemRow({ index, kalem, depolar, urunler, renkler, errors, onUpdate, onRemove, canRemove }) {
   const depoError = errors[`depo_${index}`];
   const urunError = errors[`urun_${index}`];
+  const renkError = errors[`renk_${index}`];
   const miktarError = errors[`miktar_${index}`];
+
+  const seciliRenkObj = renkler.find((r) => r.renk.toLowerCase() === (kalem.renk || '').toLowerCase());
+  const mevcutStokSeri = seciliRenkObj ? seciliRenkObj.mevcutSeri : null;
 
   const gidenSeriNum = Number(kalem.gidenSeri) || 0;
   const cuvalIciNum = Number(kalem.cuvalIciSeri) || 0;
@@ -236,15 +343,16 @@ function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, 
   return (
     <div
       className={`rounded-xl border p-4 transition-colors space-y-3 ${
-        miktarError || depoError || urunError
+        miktarError || depoError || urunError || renkError
           ? 'border-danger bg-danger-soft/20'
           : 'border-border bg-surface'
       }`}
       role="listitem"
     >
-      {/* Üst Satır: Depo + Ürün + Sil */}
+      {/* 1. Satır: Depo + Ürün + Renk + Sil */}
       <div className="flex items-start gap-2.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          {/* Depo */}
           <div className="input-group">
             <label className="label">Depo *</label>
             <select
@@ -255,8 +363,7 @@ function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, 
                 onUpdate(index, {
                   depoId,
                   depoAdi: depo?.ad || '',
-                  urunId: '',
-                  urunKodu: '',
+                  kod: '',
                   urunAdi: '',
                   renk: '',
                 });
@@ -265,37 +372,68 @@ function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, 
             >
               <option value="">Depo seçiniz...</option>
               {depolar.map((d) => (
-                <option key={d.id} value={d.id}>{d.ad}</option>
+                <option key={d.id} value={String(d.id)}>{d.ad}</option>
               ))}
             </select>
             {depoError && <p className="text-xs text-danger">{depoError}</p>}
           </div>
 
+          {/* Ürün */}
           <div className="input-group">
             <label className="label">Ürün *</label>
             <select
-              value={kalem.urunId}
+              value={kalem.kod}
               onChange={(e) => {
-                const urunId = e.target.value;
-                const urun = urunler.find((u) => String(u.id) === String(urunId));
+                const kod = e.target.value;
+                const urun = urunler.find((u) => u.kod === kod);
                 onUpdate(index, {
-                  urunId,
-                  urunKodu: urun?.kod || '',
+                  kod,
                   urunAdi: urun?.ad || '',
-                  renk: urun?.renk || '',
+                  renk: '',
                 });
               }}
               className={`inp ${urunError ? 'border-danger' : ''}`}
               disabled={!kalem.depoId}
             >
-              <option value="">{kalem.depoId ? 'Ürün seçiniz...' : 'Önce depo seçiniz...'}</option>
+              <option value="">
+                {!kalem.depoId
+                  ? 'Önce depo seçin...'
+                  : urunler.length === 0
+                  ? 'Bu depoda stok yok'
+                  : 'Ürün seçiniz...'}
+              </option>
               {urunler.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.kod} - {u.ad} {u.renk ? `(${u.renk})` : ''}
+                <option key={u.kod} value={u.kod}>
+                  {u.kod} {u.ad ? `- ${u.ad}` : ''} ({u.depoSeri} seri)
                 </option>
               ))}
             </select>
             {urunError && <p className="text-xs text-danger">{urunError}</p>}
+          </div>
+
+          {/* Renk (Anlık Stoktan) */}
+          <div className="input-group">
+            <label className="label">Renk *</label>
+            <select
+              value={kalem.renk}
+              onChange={(e) => onUpdate(index, { renk: e.target.value })}
+              className={`inp ${renkError ? 'border-danger' : ''}`}
+              disabled={!kalem.kod}
+            >
+              <option value="">
+                {!kalem.kod
+                  ? 'Önce ürün seçin...'
+                  : renkler.length === 0
+                  ? 'Stokta renk yok'
+                  : 'Renk seçiniz...'}
+              </option>
+              {renkler.map((r) => (
+                <option key={r.renk} value={r.renk}>
+                  {r.renk} ({r.mevcutSeri} seri)
+                </option>
+              ))}
+            </select>
+            {renkError && <p className="text-xs text-danger">{renkError}</p>}
           </div>
         </div>
 
@@ -312,14 +450,30 @@ function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, 
         )}
       </div>
 
-      {/* Alt Satır: Kaç Seri Gitti + Çuval İçi Seri + Askılık Gönderildi mi */}
+      {/* Seçili Rengin Anlık Stok Rozeti */}
+      {kalem.renk && mevcutStokSeri !== null && (
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            className="inline-flex items-center px-2.5 py-0.5 rounded-lg font-medium"
+            style={{ background: swatch(kalem.renk).bg, color: swatch(kalem.renk).fg }}
+          >
+            {kalem.renk}
+          </span>
+          <span className="text-ink-muted">
+            {kalem.depoAdi} deposunda anlık stok: <b className="text-primary tabular-nums">{mevcutStokSeri} seri</b>
+          </span>
+        </div>
+      )}
+
+      {/* 2. Satır: Kaç Seri Gitti + Çuval İçi Seri Kaç + Askılık Gönderildi mi */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
         <div className="input-group">
           <label className="label">Kaç Seri Gitti *</label>
           <input
             type="number"
             min="1"
-            placeholder="Örn: 100"
+            max={mevcutStokSeri ?? undefined}
+            placeholder={mevcutStokSeri ? `Maks: ${mevcutStokSeri}` : 'Örn: 100'}
             value={kalem.gidenSeri}
             onChange={(e) => onUpdate(index, { gidenSeri: e.target.value })}
             className={`inp tabular-nums ${miktarError ? 'border-danger' : ''}`}
@@ -365,11 +519,11 @@ function KalemRow({ index, kalem, depolar, urunler, errors, onUpdate, onRemove, 
       {(kalem.depoAdi || gidenSeriNum > 0) && (
         <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
           <span className="font-semibold text-ink">{kalem.depoAdi || 'Depo seçilmedi'}</span>
-          {kalem.urunKodu && (
+          {kalem.kod && (
             <>
               <span>·</span>
               <span className="font-medium text-ink">
-                {kalem.urunKodu} {kalem.renk ? `(${kalem.renk})` : ''}
+                {kalem.kod} {kalem.renk ? `(${kalem.renk})` : ''}
               </span>
             </>
           )}
