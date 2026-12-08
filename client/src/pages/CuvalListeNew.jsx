@@ -248,7 +248,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
           urunler={data.urunler || []}
           gruplar={data.stok?.groups || []}
           renkler={data.stok?.groups?.flatMap(g => g.renks?.map(r => r.renk)) || []}
-          loading={canli}
+          loading={false}
           submitting={false}
         />
       </main>
