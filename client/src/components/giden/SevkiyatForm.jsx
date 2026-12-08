@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Plus, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import SlideOver from '../ui/SlideOver';
 import { api } from '../../api.js';
@@ -38,9 +38,17 @@ export default function SevkiyatForm({
     api.get('/api/stok').then(setCanliStok).catch(() => {});
   }, [isOpen, stokData]);
 
-  // Düzenleme modunda initialData varsa doldur
+  const wasOpenRef = useRef(false);
+
+  // Panel sadece ilk açıldığında formu hazırla (arka plan polling seçimleri sıfırlamasın)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
     if (initialData && initialData.id) {
       setTarih(initialData.tarih || new Date().toLocaleDateString('sv-SE'));
       setSaat(initialData.saat || new Date().toTimeString().slice(0, 5));
