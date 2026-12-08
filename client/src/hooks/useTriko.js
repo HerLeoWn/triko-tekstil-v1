@@ -120,6 +120,10 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
             await api.put(`/api/cuvallar/${id}`, rest);
             break;
           }
+          case "silCuval": {
+            await (api.del ? api.del(`/api/cuvallar/${payload.id}`) : api.delete(`/api/cuvallar/${payload.id}`));
+            break;
+          }
           case 'silGrup':
             await api.del(`/api/urun/${enc(payload.kod)}`);
             break;
