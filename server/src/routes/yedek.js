@@ -1,6 +1,6 @@
 // Yedek al / yedekten yükle, tam dosya indir/yükle ve son işlemi geri al
 import express from 'express';
-import { db } from '../db.js';
+import { db, syncAllToPostgres } from '../db.js';
 import { yedekAl, listele, geriYukle, geriAl, geriAlDurum } from '../yedek.js';
 import { wrap, now } from '../lib/yardimcilar.js';
 
@@ -94,6 +94,7 @@ router.post('/api/yedek/yukle-dosya', wrap((req, res) => {
   });
 
   yukleTx();
+  await syncAllToPostgres();
   res.json({
     ok: true,
     cuvalSayisi: (paket.tablolar.cuvallar || []).length,
