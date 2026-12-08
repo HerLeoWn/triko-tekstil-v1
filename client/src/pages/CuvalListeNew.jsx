@@ -105,6 +105,29 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
     }
   };
 
+  const handleSilRenk = async (kod, renk, depoId, seri) => {
+    if (!window.confirm(`"${kod}" ürününün "${renk}" (${seri} seri) çuvalları silinsin mi? Bu işlem geri alınamaz.`)) return;
+    try {
+      const eslesenCuvallar = (data.cuvallar || []).filter((c) => {
+        if (String(c.depoId) !== String(depoId)) return false;
+        if (c.kod.toLowerCase() !== kod.toLowerCase()) return false;
+        return (c.parcalar || []).some((p) => p.renk.toLowerCase() === renk.toLowerCase());
+      });
+
+      if (eslesenCuvallar.length === 0) {
+        alert("Bu renge ait silinecek aktif çuval kaydı bulunamadı.");
+        return;
+      }
+
+      for (const c of eslesenCuvallar) {
+        await run('silCuval', { id: c.id });
+      }
+      if (window.trikoToast) window.trikoToast(`${kod} · ${renk} çuvalları silindi`);
+    } catch (e) {
+      (window.trikoToast ? (m) => window.trikoToast(m, "Uyarı") : alert)(e.message);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-bg pb-10">
       <PageHeader
@@ -213,10 +236,22 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                                     return (
                                       <span
                                         key={renk}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium"
                                         style={{ background: sw.bg, color: sw.fg }}
                                       >
-                                        {renk} <b>{seri}</b>
+                                        <span>{renk} <b>{seri}</b></span>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleSilRenk(g.kod, renk, depo.id, seri);
+                                          }}
+                                          title={`${renk} rengini sil`}
+                                          aria-label={`${g.kod} ${renk} rengini sil`}
+                                          className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-black/20 transition-colors font-bold leading-none"
+                                        >
+                                          ×
+                                        </button>
                                       </span>
                                     );
                                   })}
