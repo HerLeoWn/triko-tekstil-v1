@@ -137,15 +137,15 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
         {/* İstatistik Kartları */}
         <StatCards cards={statCards} columns={4} className="mb-6" />
 
-        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[280px_1fr]">
           {/* Sol: Renk Dağılımı */}
-          <section className="card p-5" aria-labelledby="renk-dagilim-title">
+          <section className="card p-4 sm:p-5 min-w-0 overflow-hidden" aria-labelledby="renk-dagilim-title">
             <h2 id="renk-dagilim-title" className="mb-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
               Renk Dağılımı
             </h2>
             {segments.length > 0 ? (
               <>
-                <div className="flex flex-col items-center gap-4">
+                <div className="flex w-full justify-center items-center overflow-hidden my-1">
                   <Donut segments={segments} center={totals.toplamSeri} sub="seri" />
                 </div>
                 <Legend segments={segments.slice(0, 8)} total={totals.toplamSeri} />
@@ -156,7 +156,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
           </section>
 
           {/* Sağ: Ürün Grupları Tablosu */}
-          <section className="card p-0" aria-labelledby="urun-gruplari-title">
+          <section className="card p-0 min-w-0 overflow-hidden" aria-labelledby="urun-gruplari-title">
             <div className="border-b border-border px-5 py-4">
               <h2 id="urun-gruplari-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
                 Ürün Grupları

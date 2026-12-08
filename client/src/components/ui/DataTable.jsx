@@ -231,7 +231,7 @@ export default function DataTable({
     const column = cell.column;
     const colSize = column?.getSize?.();
     return (
-      <td key={cell.id} role="gridcell" className="td" style={colSize ? { width: colSize } : undefined}>
+      <td key={cell.id} role="gridcell" className="td whitespace-nowrap" style={colSize ? { width: colSize } : undefined}>
         {flexRender(column.columnDef.cell, cell.getContext())}
       </td>
     );
