@@ -78,6 +78,82 @@ function KonumHaritaSecici({ lat, lng, onChange }) {
   );
 }
 
+// Tüm dükkanları, ana depoyu ve canlı konumu tek haritada gösteren saha haritası
+function SahaHaritasi({ benimKonum, depoKonum, rotalar }) {
+  const mapRef = useRef(null);
+  const mapInst = useRef(null);
+  const layerGroupRef = useRef(null);
+
+  useEffect(() => {
+    if (!mapRef.current || mapInst.current) return;
+    const basLat = benimKonum?.lat || depoKonum?.lat || 41.0335;
+    const basLng = benimKonum?.lng || depoKonum?.lng || 28.9094;
+    const map = L.map(mapRef.current).setView([basLat, basLng], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap",
+    }).addTo(map);
+    layerGroupRef.current = L.layerGroup().addTo(map);
+    mapInst.current = map;
+    setTimeout(() => map.invalidateSize(), 200);
+    return () => {
+      map.remove();
+      mapInst.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapInst.current || !layerGroupRef.current) return;
+    const lg = layerGroupRef.current;
+    lg.clearLayers();
+    const bounds = [];
+
+    const makeIcon = (color, label = "") =>
+      L.divIcon({
+        className: "",
+        html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${color};color:#fff;font-size:11px;font-weight:700;border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.45)">${label}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+
+    if (benimKonum && Number.isFinite(benimKonum.lat) && Number.isFinite(benimKonum.lng)) {
+      L.marker([benimKonum.lat, benimKonum.lng], { icon: makeIcon("#2563eb", "Ben") })
+        .bindPopup("<b>Mevcut Konumunuz</b><br/>Canlı GPS aktif")
+        .addTo(lg);
+      bounds.push([benimKonum.lat, benimKonum.lng]);
+    }
+
+    if (depoKonum && Number.isFinite(depoKonum.lat) && Number.isFinite(depoKonum.lng)) {
+      L.marker([depoKonum.lat, depoKonum.lng], { icon: makeIcon("#0f172a", "D") })
+        .bindPopup("<b>Ana Depo</b><br/>Teslimat noktası")
+        .addTo(lg);
+      bounds.push([depoKonum.lat, depoKonum.lng]);
+    }
+
+    rotalar.forEach((r, idx) => {
+      if (!r.durak || !Number.isFinite(r.durak.lat) || !Number.isFinite(r.durak.lng)) return;
+      const renk = r.durum === "pasif" ? "#64748b" : r.hazirMi ? "#16a34a" : "#d97706";
+      const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${r.durak.lat},${r.durak.lng}`;
+      L.marker([r.durak.lat, r.durak.lng], { icon: makeIcon(renk, String(idx + 1)) })
+        .bindPopup(
+          `<div style="min-width:170px"><b>#${idx + 1} ${r.ad}</b><br/><span style="font-size:12px">${r.alincakMal || "Mal belirtilmedi"}</span>${
+            r.km !== null ? `<br/><span style="font-size:11px;color:#475569">Mesafe: ${r.km.toFixed(1)} km</span>` : ""
+          }<br/><a href="${navUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#2563eb;font-weight:600;font-size:12px">Yol Tarifi Başlat ↗</a></div>`
+        )
+        .addTo(lg);
+      bounds.push([r.durak.lat, r.durak.lng]);
+    });
+
+    if (bounds.length > 1) {
+      mapInst.current.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+    } else if (bounds.length === 1) {
+      mapInst.current.setView(bounds[0], 14);
+    }
+  }, [benimKonum, depoKonum, rotalar]);
+
+  return <div ref={mapRef} className="h-[400px] sm:h-[460px] w-full rounded-2xl border border-border overflow-hidden z-0" />;
+}
+
 function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const { data, refresh: trikoRefresh, run } = useTriko({ fasoncu: true });
   const [bildirimFormOpen, setBildirimFormOpen] = useState(false);
@@ -331,10 +407,18 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   return (
     <div className="min-h-screen bg-bg pb-10">
       <PageHeader
-        title={activeTab === 'bildirimler' ? 'Mal Bildirimleri' : 'Rotasyonlar'}
+        title={
+          activeTab === 'bildirimler'
+            ? 'Mal Bildirimleri'
+            : activeTab === 'konum'
+            ? 'Canlı Konum & Saha Haritası'
+            : 'Rotasyonlar'
+        }
         subtitle={
           activeTab === 'bildirimler'
             ? 'Gönderdiğiniz mal bildirimlerinin onay durumu ve geçmişi'
+            : activeTab === 'konum'
+            ? 'Aktif dükkanlar, ana depo mesafesi ve tek tıkla çoklu durak navigasyon'
             : 'Akıllı rota sırası, dükkan mesafeleri ve ana depo varış bildirimi'
         }
         searchPlaceholder=""
@@ -376,6 +460,86 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
             </button>
           </div>
         </div>
+
+                {/* SEKME 3: CANLI KONUM & SAHA HARİTASI */}
+        {activeTab === 'konum' && (() => {
+          const depoObj = typeof data.depo_konum === 'string' ? JSON.parse(data.depo_konum) : data.depo_konum;
+          const depoKm = benimKonum && depoObj?.lat && depoObj?.lng
+            ? mesafeKm(benimKonum.lat, benimKonum.lng, depoObj.lat, depoObj.lng)
+            : null;
+          const hazirDuraklar = siraliRotalar.filter((r) => r.durum === 'aktif' && r.durak);
+          const enYakin = hazirDuraklar[0] || null;
+
+          // Çoklu duraklı Google Maps rota linki
+          const cokluRotaUrl = (() => {
+            if (!hazirDuraklar.length) return null;
+            const origin = benimKonum ? `${benimKonum.lat},${benimKonum.lng}` : "";
+            const waypoints = hazirDuraklar.map((r) => `${r.durak.lat},${r.durak.lng}`).join("|");
+            const dest = depoObj?.lat && depoObj?.lng
+              ? `${depoObj.lat},${depoObj.lng}`
+              : `${hazirDuraklar[hazirDuraklar.length - 1].durak.lat},${hazirDuraklar[hazirDuraklar.length - 1].durak.lng}`;
+            return `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${origin}` : ""}&destination=${dest}&waypoints=${encodeURIComponent(waypoints)}`;
+          })();
+
+          return (
+            <div className="space-y-4">
+              {/* Saha Özet Kartları */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="card p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">En Yakın Hazır Dükkan</p>
+                  <p className="mt-1 text-base font-semibold text-ink truncate">
+                    {enYakin ? `${enYakin.ad}${enYakin.km !== null ? ` (${enYakin.km.toFixed(1)} km)` : ""}` : "Aktif durak yok"}
+                  </p>
+                  {enYakin?.alincakMal && (
+                    <p className="text-xs text-ink-muted truncate mt-0.5">{enYakin.alincakMal}</p>
+                  )}
+                </div>
+
+                <div className="card p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depoya Mesafe</p>
+                  <p className="mt-1 text-base font-semibold text-primary tabular-nums">
+                    {depoKm !== null ? `${depoKm.toFixed(1)} km (~ ${depoyaTahminiDkHesapla()} dk)` : "Konum bekleniyor"}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">Şehir içi ortalama trafik hesabı</p>
+                </div>
+
+                <div className="card p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplu Tur Rotası</p>
+                    <p className="mt-1 text-sm font-medium text-ink">{hazirDuraklar.length} aktif durak + Ana Depo</p>
+                  </div>
+                  {cokluRotaUrl && (
+                    <a
+                      href={cokluRotaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm shrink-0"
+                    >
+                      Rotayı Başlat ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Canlı Harita Kartı */}
+              <div className="card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> Mevcut Konum</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-green-600" /> Alıma Hazır Dükkan</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> Süresi Devam Eden</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-900" /> Ana Depo</span>
+                  </div>
+                  <button type="button" onClick={() => handleRotaModalAc(null)} className="btn-ghost btn-sm">
+                    + Haritadan Dükkan Ekle
+                  </button>
+                </div>
+
+                <SahaHaritasi benimKonum={benimKonum} depoKonum={depoObj} rotalar={siraliRotalar} />
+              </div>
+            </div>
+          );
+        })()}
 
         {/* SEKME 1: AKILLI ROTASYONLAR */}
         {activeTab === 'rotasyonlar' && (
