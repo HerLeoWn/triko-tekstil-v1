@@ -333,7 +333,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
           initialData={editingSevkiyat || {}}
           depolar={data.depolar || []}
           stokData={data.stok}
-          loading={canli}
+          loading={false}
           submitting={false}
         />
       </main>
