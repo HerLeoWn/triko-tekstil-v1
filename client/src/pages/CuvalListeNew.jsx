@@ -126,30 +126,21 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
               <section key={depo.id} className="card overflow-hidden" aria-labelledby={`depo-${depo.id}-title`}>
                 <button
                   onClick={() => handleToggleDepo(depo.id)}
-                  className="w-full p-5 flex items-center justify-between gap-4 hover:bg-surface/50 transition-colors text-left focus-ring"
+                  className="w-full p-4 sm:p-5 flex flex-col gap-3 hover:bg-surface/50 transition-colors text-left focus-ring"
                   aria-expanded={expandedDepo === depo.id}
                   aria-controls={`depo-${depo.id}-content`}
                 >
-                  <div className="flex items-center gap-4 min-w-0 flex-1">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary shrink-0">
-                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                      </svg>
-                    </div>
-                    <div className="min-w-0">
-                      <h2 id={`depo-${depo.id}-title`} className="font-semibold text-ink truncate">{depo.ad}</h2>
-                      <div className="flex items-center gap-3 mt-1 text-sm text-ink-muted">
-                        <Badge variant="outline-primary" size="sm">{depo.seri} seri</Badge>
-                        <Badge variant="outline" size="sm">{depo.cuval} çuval</Badge>
-                        {depo.kismi > 0 && <Badge variant="outline-warning" size="sm">{depo.kismi} kısmi</Badge>}
-                        <span className="text-[11px] opacity-60">Sıra: {depo.sira}</span>
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-primary-soft text-primary shrink-0">
+                        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                        </svg>
                       </div>
+                      <h2 id={`depo-${depo.id}-title`} className="font-semibold text-base text-ink leading-snug break-words">{depo.ad}</h2>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <DepoBadge depoAdi={`${depo.groups.length} grup`} />
                     <svg
-                      className={`h-5 w-5 text-ink-muted transition-transform ${expandedDepo === depo.id ? 'rotate-180' : ''}`}
+                      className={`h-5 w-5 text-ink-muted shrink-0 transition-transform ${expandedDepo === depo.id ? 'rotate-180' : ''}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -157,6 +148,13 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pl-0 sm:pl-14 text-xs sm:text-sm text-ink-muted">
+                    <Badge variant="outline-primary" size="sm">{depo.seri} seri</Badge>
+                    <Badge variant="outline" size="sm">{depo.cuval} çuval</Badge>
+                    <DepoBadge depoAdi={`${depo.groups.length} grup`} />
+                    {depo.kismi > 0 && <Badge variant="outline-warning" size="sm">{depo.kismi} kısmi</Badge>}
+                    <span className="text-[11px] opacity-60 ml-auto">Sıra: {depo.sira}</span>
                   </div>
                 </button>
 

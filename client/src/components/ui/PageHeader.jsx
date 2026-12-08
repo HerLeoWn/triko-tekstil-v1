@@ -1,6 +1,7 @@
-import { Search, Filter, Plus, ChevronDown, X, LayoutGrid, Table, RefreshCw, Truck, UserPlus } from 'lucide-react';
-const ACTION_ICONS = { refresh: RefreshCw, plus: Plus, truck: Truck, "user-plus": UserPlus };
+import { Search, Filter, Plus, ChevronDown, LayoutGrid, Table, RefreshCw, Truck, UserPlus } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+
+const ACTION_ICONS = { refresh: RefreshCw, plus: Plus, truck: Truck, 'user-plus': UserPlus };
 
 export default function PageHeader({
   title,
@@ -20,7 +21,6 @@ export default function PageHeader({
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef(null);
 
-  // Close filter dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (filterRef.current && !filterRef.current.contains(e.target)) {
@@ -33,46 +33,45 @@ export default function PageHeader({
 
   return (
     <header className={`page-header ${className}`} role="banner">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 sm:gap-4">
         <div className="flex-1 min-w-0">
           <h1 className="page-title truncate">{title}</h1>
           {subtitle && <p className="page-subtitle mt-1">{subtitle}</p>}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto items-stretch sm:items-center">
-          {/* Search */}
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 sm:gap-3 w-full lg:w-auto items-stretch sm:items-center">
           {searchPlaceholder && (
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 sm:min-w-[220px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-subtle pointer-events-none" aria-hidden="true" />
               <input
                 type="search"
                 value={searchValue}
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="inp pl-9 pr-3"
+                className="inp pl-9 pr-3 w-full"
                 aria-label={searchPlaceholder}
                 autoComplete="off"
               />
             </div>
           )}
 
-          {/* Tabs */}
           {tabs.length > 0 && (
-            <div className="flex items-center gap-1 sm:w-auto w-full border-b border-border pb-2 sm:pb-0 sm:border-b-0 sm:border-r border-r sm:border-l-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               {tabs.map((tab, idx) => (
                 <button
                   key={tab.id || idx}
+                  type="button"
                   onClick={() => onTabChange?.(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
                     activeTab === tab.id
                       ? 'bg-primary-soft text-primary border border-primary'
-                      : 'text-ink-muted hover:bg-surface hover:text-ink'
+                      : 'text-ink-muted bg-surface border border-border hover:text-ink'
                   }`}
                   aria-selected={activeTab === tab.id}
                   role="tab"
                 >
                   {tab.icon && (
-                    <span className="flex h-4 w-4" aria-hidden="true">
+                    <span className="flex h-4 w-4 items-center justify-center shrink-0" aria-hidden="true">
                       {tab.icon === 'table' && <Table className="h-4 w-4" />}
                       {tab.icon === 'grid' && <LayoutGrid className="h-4 w-4" />}
                       {tab.icon === 'clock' && <span>🕐</span>}
@@ -90,7 +89,7 @@ export default function PageHeader({
                       {tab.icon === 'pie-chart' && <span>📊</span>}
                     </span>
                   )}
-                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span>{tab.label}</span>
                   {tab.count !== undefined && tab.count > 0 && (
                     <span className={`badge ${activeTab === tab.id ? 'badge-primary-soft' : 'badge-outline'} text-xs`}>
                       {tab.count}
@@ -101,20 +100,19 @@ export default function PageHeader({
             </div>
           )}
 
-          {/* Filters Dropdown */}
           {filters.length > 0 && (
             <div className="relative" ref={filterRef}>
               <button
+                type="button"
                 onClick={() => setFilterOpen(!filterOpen)}
-                className={`btn-ghost gap-1.5 ${filterOpen ? 'bg-primary-soft text-primary border-primary' : ''}`}
+                className={`btn-ghost gap-1.5 w-full sm:w-auto justify-center ${filterOpen ? 'bg-primary-soft text-primary border-primary' : ''}`}
                 aria-expanded={filterOpen}
                 aria-haspopup="listbox"
                 aria-label="Filtreler"
               >
                 <Filter className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Filtreler</span>
+                <span>Filtreler</span>
                 <ChevronDown className={`h-4 w-4 transition-transform ${filterOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-                {/* Active filter count badge */}
                 {Object.values(filterValues).some(v => v && v !== 'all') && (
                   <span className="badge badge-primary ml-1">
                     {Object.values(filterValues).filter(v => v && v !== 'all').length}
@@ -123,7 +121,7 @@ export default function PageHeader({
               </button>
 
               {filterOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-surface-alt shadow-lift animate-slide-in p-3" role="listbox">
+                <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-surface-alt shadow-lift animate-slide-in p-3" role="listbox">
                   {filters.map((filter) => (
                     <div key={filter.key} className="mb-3 last:mb-0">
                       <label className="label">{filter.label}</label>
@@ -182,6 +180,7 @@ export default function PageHeader({
                   ))}
                   <div className="mt-3 pt-3 border-t border-border flex gap-2">
                     <button
+                      type="button"
                       onClick={() => {
                         const cleared = {};
                         filters.forEach(f => cleared[f.key] = f.type === 'multiSelect' ? [] : '');
@@ -193,6 +192,7 @@ export default function PageHeader({
                       Temizle
                     </button>
                     <button
+                      type="button"
                       onClick={() => setFilterOpen(false)}
                       className="btn btn-sm flex-1"
                     >
@@ -204,22 +204,24 @@ export default function PageHeader({
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-            {actions.map((action, idx) => (
-              <button
-                key={action.key || idx}
-                onClick={action.onClick}
-                disabled={action.disabled}
-                className={`${action.variant === 'ghost' ? 'btn-ghost' : action.variant === 'outline' ? 'btn-outline' : action.variant === 'danger' ? 'btn-danger' : 'btn'} ${action.size === 'sm' ? 'btn-sm' : action.size === 'lg' ? 'btn-lg' : ''}`}
-                aria-label={action.label}
-              >
-                {action.icon && (() => { const I = typeof action.icon === "string" ? ACTION_ICONS[action.icon] : action.icon; return I ? <I className="h-4 w-4" aria-hidden="true" /> : null; })()}
-                <span className="hidden sm:inline">{action.label}</span>
-                {action.badge && <span className="badge badge-primary">{action.badge}</span>}
-              </button>
-            ))}
-          </div>
+          {actions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {actions.map((action, idx) => (
+                <button
+                  key={action.key || idx}
+                  type="button"
+                  onClick={action.onClick}
+                  disabled={action.disabled}
+                  className={`${action.variant === 'ghost' ? 'btn-ghost' : action.variant === 'outline' ? 'btn-outline' : action.variant === 'danger' ? 'btn-danger' : 'btn'} ${action.size === 'sm' ? 'btn-sm' : action.size === 'lg' ? 'btn-lg' : ''} text-xs sm:text-sm whitespace-nowrap`}
+                  aria-label={action.label}
+                >
+                  {action.icon && (() => { const I = typeof action.icon === 'string' ? ACTION_ICONS[action.icon] : action.icon; return I ? <I className="h-4 w-4 shrink-0" aria-hidden="true" /> : null; })()}
+                  <span>{action.label}</span>
+                  {action.badge && <span className="badge badge-primary">{action.badge}</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </header>
