@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   LayoutDashboard, Package, Truck, PackageOpen, MoreHorizontal,
-  CheckCircle, GitBranch, Users, X, Sun, Moon, User, LogOut, Bell, MessageSquare
+  CheckCircle, GitBranch, Users, X, Sun, Moon, User, LogOut, Bell, MessageSquare, MapPin
 } from 'lucide-react';
 
 const MOBILE_TABS = {
@@ -13,8 +13,9 @@ const MOBILE_TABS = {
     { key: 'more', label: 'Menü', icon: MoreHorizontal, isMore: true },
   ],
   fasoncu: [
-    { key: 'rotasyon', label: 'Rotasyon', icon: GitBranch },
     { key: 'bildirim', label: 'Bildirim', icon: Bell },
+    { key: 'rotasyon', label: 'Rotasyon', icon: GitBranch },
+    { key: 'konum', label: 'Konum', icon: MapPin },
     { key: 'more', label: 'Menü', icon: MoreHorizontal, isMore: true },
   ],
   muhasebe: [
@@ -42,6 +43,7 @@ const KEY_TO_VIEW = {
   kullanicilar: { view: 'kullanicilar' },
   bildirim: { view: 'fasoncu', tab: 'bildirimler' },
   rotasyon: { view: 'fasoncu', tab: 'rotasyonlar' },
+  konum: { view: 'fasoncu', tab: 'konum' },
   ozet: { view: 'muhasebe', tab: 'ozet' },
   hareketler: { view: 'muhasebe', tab: '' },
 };

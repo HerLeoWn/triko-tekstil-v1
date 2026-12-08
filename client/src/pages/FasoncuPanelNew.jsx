@@ -539,7 +539,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   };
 
   return (
-    <div className="min-h-screen bg-bg pb-10">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-bg pb-24 lg:pb-10">
       <PageHeader
         title={
           activeTab === 'bildirimler'
@@ -563,11 +563,11 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         ]}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl px-3.5 py-5 sm:px-6 lg:px-8">
         {/* GPS ve Depoya Geliş Durum Şeridi */}
         <div className="grid gap-4 sm:grid-cols-2 mb-6">
-          <div className="card p-4 flex items-center justify-between">
-            <div>
+          <div className="card p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Canlı Konum & Mesafe Hesabı</p>
               <p className="text-sm font-medium text-ink mt-1">
                 {gpsDurum === 'aktif'
@@ -575,13 +575,13 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                   : 'GPS izni bekleniyor · Mesafe hesabı için konum izni verin'}
               </p>
             </div>
-            <Badge variant={gpsDurum === 'aktif' ? 'success' : 'warning'} size="sm">
+            <Badge variant={gpsDurum === 'aktif' ? 'success' : 'warning'} size="sm" className="shrink-0">
               {gpsDurum === 'aktif' ? 'GPS Aktif' : 'GPS Kapalı'}
             </Badge>
           </div>
 
           <div className="card p-4 flex items-center justify-between">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Varış Durumu</p>
               <p className="text-sm font-medium text-ink mt-1">
                 {aktifEta
@@ -600,7 +600,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                   Rotayı Aç ↗
                 </a>
               )}
-              <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm">
+              <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm shrink-0 whitespace-nowrap">
                 Yola Çıktım Bildir
               </button>
             </div>
@@ -981,7 +981,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         {/* SEKME 2: MAL BİLDİRİMLERİ */}
         {activeTab === 'bildirimler' && (
           <div className="card overflow-hidden">
-            <div className="border-b border-border flex overflow-x-auto">
+            <div className="border-b border-border flex overflow-x-auto overflow-y-hidden">
               {[
                 { id: 'bekleyen', label: 'Onay Bekleyen', count: bekleyenBildirimler.length, variant: 'warning' },
                 { id: 'onaylanan', label: 'Onaylanan / Geçmiş', count: onaylananBildirimler.length, variant: 'success' },
@@ -989,7 +989,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                 <button
                   key={tab.id}
                   onClick={() => setDurumFiltre(tab.id)}
-                  className={`px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-2 ${
+                  className={`px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 ${
                     durumFiltre === tab.id ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
