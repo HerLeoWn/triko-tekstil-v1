@@ -570,7 +570,8 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
           const depoKm = benimKonum && depoObj?.lat && depoObj?.lng
             ? mesafeKm(benimKonum.lat, benimKonum.lng, depoObj.lat, depoObj.lng)
             : null;
-          const aktifDuraklar = siraliRotalar.filter((r) => r.durum === 'aktif' && r.durak);
+          const tumDuraklar = siraliRotalar.filter((r) => r.durak);
+          const aktifDuraklar = tumDuraklar.filter((r) => r.durum === 'aktif');
           const seciliDurak = aktifDuraklar.find((r) => String(r.id) === String(seciliHedefId)) || null;
           const hedefDurak = seciliDurak || aktifDuraklar[0] || null;
 
@@ -581,84 +582,129 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
 
           return (
             <div className="space-y-4">
-              {/* Fasoncu Hedef Seçim Sorusu ("Hangisine Gideceksin?") */}
-              {aktifDuraklar.length > 0 && (
-                <div className="card p-4 border-primary/50 bg-primary-soft/20 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                        {seciliDurak ? "Seçili Hedef Dükkan (Rotasyon Oluşturuldu)" : "Hangisine Gideceksin?"}
-                      </p>
-                      <p className="text-xs text-ink-muted mt-0.5">
-                        {seciliDurak
-                          ? `Bulunduğunuz konumdan ${seciliDurak.ad} noktasına rota hazır.`
-                          : "Hazır veya yakın dükkanlardan hangisine gideceğinizi seçin, konumunuzdan otomatik rota açılsın."}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {seciliDurak && (
-                        <button type="button" onClick={() => hedefSec("")} className="btn-ghost btn-sm text-xs">
-                          Hedefi Değiştir
-                        </button>
-                      )}
-                      <button type="button" onClick={() => handleRotaModalAc(null)} className="btn btn-sm text-xs">
-                        + Rota Ekle
-                      </button>
-                    </div>
+              {/* Fasoncu Hedef Seçim & Rota Listesi (Alt Alta Şema Düzeni) */}
+              <div className="card p-4 border-primary/40 bg-primary-soft/15 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                      {seciliDurak ? "Seçili Hedef Dükkan (Rotasyon Oluşturuldu)" : "Hangisine Gideceksin?"}
+                    </p>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      {seciliDurak
+                        ? `Bulunduğunuz konumdan ${seciliDurak.ad} noktasına rota hazır.`
+                        : "Dükkanların aktif/pasif durumunu buradan değiştirebilir, gideceğiniz durağı seçebilirsiniz."}
+                    </p>
                   </div>
+                  <div className="flex items-center gap-2">
+                    {seciliDurak && (
+                      <button type="button" onClick={() => hedefSec("")} className="btn-ghost btn-sm text-xs">
+                        Hedefi Değiştir
+                      </button>
+                    )}
+                    <button type="button" onClick={() => handleRotaModalAc(null)} className="btn btn-sm text-xs">
+                      + Rota Ekle
+                    </button>
+                  </div>
+                </div>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {aktifDuraklar.map((d) => {
-                      const buSecili = String(d.id) === String(seciliHedefId);
+                {tumDuraklar.length === 0 ? (
+                  <p className="text-xs text-ink-muted py-4 text-center">Henüz kayıtlı rota yok. Sağ üstten "+ Rota Ekle" ile ekleyebilirsiniz.</p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {tumDuraklar.map((d) => {
+                      const pasifMi = d.durum !== "aktif";
+                      const buSecili = !pasifMi && String(d.id) === String(seciliHedefId);
                       const dUrl = `https://www.google.com/maps/dir/?api=1${benimKonum ? `&origin=${benimKonum.lat},${benimKonum.lng}` : ""}&destination=${d.durak.lat},${d.durak.lng}`;
                       return (
                         <div
                           key={d.id}
-                          className={`rounded-xl border p-3 transition-all flex flex-col justify-between gap-2.5 ${
-                            buSecili ? "border-primary bg-surface shadow-soft ring-1 ring-primary" : "border-border bg-surface/80"
+                          className={`rounded-xl border px-4 py-3 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                            pasifMi
+                              ? "border-border/60 bg-surface/40 opacity-65"
+                              : buSecili
+                              ? "border-primary bg-surface shadow-soft ring-1 ring-primary"
+                              : "border-border bg-surface hover:border-primary/50"
                           }`}
                         >
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-sm text-ink truncate">{d.ad}</span>
+                          {/* Sol: Dükkan Adı + Altında Girintili Alınacak Mal */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-base text-ink">{d.ad}</span>
                               {d.km !== null && (
                                 <Badge variant={d.km <= 2 ? "success" : "outline-primary"} size="sm">
                                   {d.km.toFixed(1)} km
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-xs text-ink-muted mt-1 truncate">{d.alincakMal || "Mal bilgisi yok"}</p>
-                            <p className="text-[11px] mt-1 font-medium text-success">
-                              {d.kalanSn > 0 ? `Çıkışa: ${formatSure(d.kalanSn)}` : "● Ürün Hazır"}
+                            <p className="text-sm text-ink-muted pl-4 mt-0.5 break-words">
+                              ↳ {d.alincakMal || "Alınacak mal belirtilmedi"}
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-1.5 pt-1">
+                          {/* Orta: Ürün Dakikası & Aktif / Pasif Toggle Butonu */}
+                          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                            {!pasifMi ? (
+                              <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                                d.kalanSn > 0
+                                  ? "bg-warning-soft text-warning"
+                                  : "bg-success-soft text-success"
+                              }`}>
+                                {d.kalanSn > 0 ? `⏱ Çıkışa: ${formatSure(d.kalanSn)}` : "● Ürün Hazır (0 dk)"}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-lg bg-border/60 px-2.5 py-1 text-xs font-medium text-ink-muted">
+                                Beklemede
+                              </span>
+                            )}
+
                             <button
                               type="button"
-                              onClick={() => hedefSec(d.id)}
-                              className={`btn-sm flex-1 text-xs font-semibold rounded-lg py-1.5 transition-all ${
-                                buSecili
-                                  ? "btn shadow-soft"
-                                  : "border border-border bg-surface-alt text-ink hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                              onClick={() => {
+                                if (!pasifMi && buSecili) hedefSec("");
+                                handleRotaDurumToggle(d);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-all border ${
+                                !pasifMi
+                                  ? "border-success/40 bg-success-soft text-success hover:bg-success hover:text-white"
+                                  : "border-border bg-surface-alt text-ink-muted hover:border-primary hover:text-primary"
                               }`}
+                              title="Durumu Aktif / Pasif olarak değiştir"
                             >
-                              {buSecili ? "✓ Seçili Hedef" : "Buna Gidiyorum"}
+                              <span className={`h-2 w-2 rounded-full ${!pasifMi ? "bg-success" : "bg-ink-subtle"}`} />
+                              {!pasifMi ? "Aktif" : "Pasif"}
                             </button>
-                            <a
-                              href={dUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => hedefSec(d.id)}
-                              className="btn-ghost btn-sm text-xs shrink-0 px-2.5"
-                            >
-                              Rota ↗
-                            </a>
+                          </div>
+
+                          {/* Sağ: Hedef Seçimi, Rota, Düzenle ve Sil */}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0 border-t lg:border-t-0 border-border/50 pt-2 lg:pt-0">
+                            {!pasifMi && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => hedefSec(d.id)}
+                                  className={`btn-sm text-xs font-semibold rounded-lg px-3 py-1.5 transition-all ${
+                                    buSecili
+                                      ? "btn shadow-soft"
+                                      : "border border-border bg-surface-alt text-ink hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                                  }`}
+                                >
+                                  {buSecili ? "✓ Seçili Hedef" : "Buna Gidiyorum"}
+                                </button>
+                                <a
+                                  href={dUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => hedefSec(d.id)}
+                                  className="btn-ghost btn-sm text-xs px-2.5"
+                                >
+                                  Rota ↗
+                                </a>
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleRotaModalAc(d)}
-                              className="btn-ghost btn-sm text-xs shrink-0 px-2"
-                              title="Rotayı düzenle"
+                              className="btn-ghost btn-sm text-xs px-2"
                             >
                               Düzenle
                             </button>
@@ -668,8 +714,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                                 if (buSecili) hedefSec("");
                                 handleRotaSil(d.id);
                               }}
-                              className="btn-ghost btn-sm text-xs text-danger hover:bg-danger-soft shrink-0 px-2"
-                              title="Rotadan çıkart"
+                              className="btn-ghost btn-sm text-xs text-danger hover:bg-danger-soft px-2"
                             >
                               Sil
                             </button>
@@ -678,8 +723,8 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                       );
                     })}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Saha Özet Kartları */}
               <div className="grid gap-4 sm:grid-cols-3">
