@@ -197,12 +197,7 @@ function SahaHaritasi({ benimKonum, depoKonum, rotalar, seciliHedefId }) {
       bounds.push([benimKonum.lat, benimKonum.lng]);
     }
 
-    if (depoKonum && Number.isFinite(depoKonum.lat) && Number.isFinite(depoKonum.lng)) {
-      L.marker([depoKonum.lat, depoKonum.lng], { icon: makeIcon("#0f172a", "D") })
-        .bindPopup("<b>Ana Depo</b><br/>Teslimat noktası")
-        .addTo(lg);
-      bounds.push([depoKonum.lat, depoKonum.lng]);
-    }
+    // Ana depo konumu gizli tutuldugu icin haritada pinlenmez
 
     rotalar.forEach((r, idx) => {
       if (!r.durak || !Number.isFinite(r.durak.lat) || !Number.isFinite(r.durak.lng)) return;
@@ -368,11 +363,18 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const handleDepoyaGeliyorumGonder = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.post('/api/fasoncu/depoya-geliyorum', { tahminiDk: etaDakika });
-      setAktifEta(res.eta);
+      const res = await api.post('/api/fasoncu/depoya-geliyorum', {
+        tahminiDk: etaDakika,
+        lat: benimKonum?.lat ?? null,
+        lng: benimKonum?.lng ?? null,
+      });
+      setAktifEta({ ...res.eta, rotaUrl: res.rotaUrl });
       setEtaModalOpen(false);
+      if (res.rotaUrl) {
+        window.open(res.rotaUrl, "_blank", "noopener,noreferrer");
+      }
     } catch (err) {
-      (window.trikoToast ? (m) => window.trikoToast(m, Uyarı) : alert)(err.message);
+      (window.trikoToast ? (m) => window.trikoToast(m, "Uyarı") : alert)(err.message);
     }
   };
 
@@ -540,13 +542,25 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
               <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Varış Durumu</p>
               <p className="text-sm font-medium text-ink mt-1">
                 {aktifEta
-                  ? `Depoya bildirim gönderildi · Tahmini ${aktifEta.tahminiDk} dk`
+                  ? `Depoya bildirim gönderildi · Tahmini ${aktifEta.tahminiDk} dk${aktifEta.mesafeKm != null ? ` (${aktifEta.mesafeKm} km)` : ""}`
                   : 'Henüz ana depoya çıkış bildirimi yapılmadı'}
               </p>
             </div>
-            <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm">
-              Yola Çıktım Bildir
-            </button>
+            <div className="flex items-center gap-2">
+              {aktifEta?.rotaUrl && (
+                <a
+                  href={aktifEta.rotaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost btn-sm"
+                >
+                  Rotayı Aç ↗
+                </a>
+              )}
+              <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm">
+                Yola Çıktım Bildir
+              </button>
+            </div>
           </div>
         </div>
 

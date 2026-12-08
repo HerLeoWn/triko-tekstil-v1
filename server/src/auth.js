@@ -11,7 +11,7 @@ const HERKESE_ACIK = ['/api/kurulum', '/api/giris', '/api/cikis', '/api/ben', '/
 const SIFRE_ISTISNA = ['/api/hesap', '/api/ben', '/api/cikis'];
 // Fasoncu GET ile yalnızca kendi alanındaki verilere ulaşır (stok, çuval, giden vb. görmez).
 // Depo konumu, fasoncunun tahmini süresi için açıktır.
-const FASONCU_GET = ['/api/fasoncu', '/api/konum/depo', '/api/push'];
+const FASONCU_GET = ['/api/fasoncu', '/api/konum/depo', '/api/push', '/api/toast', '/api/mesajlar'];
 
 let aktifAd = 'sistem';
 export const getAktif = () => aktifAd;
@@ -111,6 +111,7 @@ function izinliRoller(method, path) {
   if (path === '/api/fasoncu/eta' && method === 'GET') return ['yonetici', 'fasoncu'];
   if (path === '/api/fasoncu/eta' && method === 'GET') return ['yonetici', 'fasoncu'];
   if (path.startsWith('/api/fasoncu')) return ['fasoncu'];
+  if (path.startsWith('/api/gelen/') && method === 'DELETE') return ['yonetici', 'fasoncu'];
   if (path.startsWith('/api/kullanicilar')) return ['yonetici'];
   if (path.startsWith('/api/sifre-talepleri')) return ['yonetici'];
   if (path.startsWith('/api/mesajlar') && method !== 'GET') return ['yonetici', 'muhasebe'];

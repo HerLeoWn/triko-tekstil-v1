@@ -77,10 +77,20 @@ const gecerliKonum = (lat, lng) =>
 // Türkiye saatine göre bugünün tarihi (YYYY-MM-DD)
 const gun = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
-const depoKonumu = () => {
-  const r = db.prepare("SELECT deger FROM ayarlar WHERE anahtar = 'depo_konum'").get();
-  return r ? JSON.parse(r.deger) : null;
+// Gizli sabit ana depo koordinati (istemciye acik adres/koordinat gonderilmez)
+const GIZLI_DEPO_KONUM = Object.freeze({ lat: 41.03528, lng: 28.90562 });
+
+const gizliMesafeKm = (lat1, lng1, lat2, lng2) => {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
+
+const depoKonumu = () => GIZLI_DEPO_KONUM;
 
 const kalemYazi = (k) =>
   `${k.urunAd}${k.urunKod ? ` (${k.urunKod})` : ''} · ${k.renk}${k.cuval ? ` · ${k.cuval} çuval` : ''}${k.toplam ? ` · ${k.toplam} seri` : ''}`;
@@ -730,12 +740,29 @@ router.post('/api/fasoncu/rotalar/:id/alarm', wrap((req, res) => {
 
 // Fasoncu ana depoya gelirken yöneticiye ETA bildirir (tam koordinat gizli kalır)
 router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
-  const tahminiDk = Math.max(1, parseInt(req.body.tahminiDk, 10) || 10);
+  const fLat = Number(req.body.lat);
+  const fLng = Number(req.body.lng);
+  const konumGecerli = Number.isFinite(fLat) && Number.isFinite(fLng) && Math.abs(fLat) <= 90 && Math.abs(fLng) <= 180;
+
+  let mesafe = null;
+  let tahminiDk = parseInt(req.body.tahminiDk, 10);
+  if (konumGecerli) {
+    mesafe = Number(gizliMesafeKm(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng).toFixed(1));
+    if (!Number.isFinite(tahminiDk) || tahminiDk <= 0) {
+      tahminiDk = Math.max(3, Math.round((mesafe / 25) * 60 + 3));
+    }
+  } else {
+    tahminiDk = Math.max(1, tahminiDk || 15);
+  }
+
   const varisZamani = new Date(Date.now() + tahminiDk * 60000).toISOString();
+  const rotaUrl = `https://www.google.com/maps/dir/?api=1${konumGecerli ? `&origin=${fLat},${fLng}` : ""}&destination=${GIZLI_DEPO_KONUM.lat},${GIZLI_DEPO_KONUM.lng}`;
+
   const kayit = {
     fasoncuId: req.kullanici.id,
     fasoncuAd: req.kullanici.ad,
     tahminiDk,
+    mesafeKm: mesafe,
     varisZamani,
     tarih: now(),
   };
@@ -744,14 +771,14 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
     .run(JSON.stringify(kayit));
   yoneticilereGonder({
     baslik: 'Fasoncu Yola Çıktı 🚚',
-    metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika sonra burada olacak.`,
+    metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""} sonra burada olacak.`,
     url: '/?view=gelen',
   });
   yoneticiyeMesaj(
-    `${req.kullanici.ad} ana depoya mal getiriyor · Tahmini varış: ${tahminiDk} dakika`,
+    `${req.kullanici.ad} ana depoya mal getiriyor · Tahmini varış: ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""}`,
     req.kullanici.ad
   );
-  res.json({ ok: true, eta: kayit });
+  res.json({ ok: true, eta: kayit, rotaUrl });
 }));
 
 // Yönetici ve fasoncu aktif ETA bilgisini okur (koordinat içermez)
