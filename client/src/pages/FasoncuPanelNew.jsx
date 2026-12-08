@@ -152,34 +152,36 @@ function KonumHaritaSecici({ lat, lng, onChange }) {
   );
 }
 
-// Tüm dükkanları, ana depoyu ve canlı konumu tek haritada gösteren saha haritası
+// Tüm dükkanları, ana depoyu ve canlı konumu tek haritada gösteren saha haritası (popup kapanma korumalı)
 function SahaHaritasi({ benimKonum, depoKonum, rotalar, seciliHedefId }) {
   const mapRef = useRef(null);
   const mapInst = useRef(null);
-  const layerGroupRef = useRef(null);
+  const benMarkerRef = useRef(null);
+  const rotaMarkersRef = useRef(new Map());
+  const ilkOdakYapildi = useRef(false);
 
   useEffect(() => {
     if (!mapRef.current || mapInst.current) return;
     const basLat = benimKonum?.lat || depoKonum?.lat || 41.0335;
     const basLng = benimKonum?.lng || depoKonum?.lng || 28.9094;
-    const map = L.map(mapRef.current).setView([basLat, basLng], 12);
+    const map = L.map(mapRef.current).setView([basLat, basLng], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "© OpenStreetMap",
     }).addTo(map);
-    layerGroupRef.current = L.layerGroup().addTo(map);
     mapInst.current = map;
     setTimeout(() => map.invalidateSize(), 200);
     return () => {
       map.remove();
       mapInst.current = null;
-      layerGroupRef.current = null;
+      benMarkerRef.current = null;
+      rotaMarkersRef.current.clear();
+      ilkOdakYapildi.current = false;
     };
   }, []);
 
   useEffect(() => {
-    if (!mapInst.current || !layerGroupRef.current) return;
-    const lg = layerGroupRef.current;
-    lg.clearLayers();
+    const map = mapInst.current;
+    if (!map) return;
     const bounds = [];
 
     const makeIcon = (color, label = "") =>
@@ -190,34 +192,65 @@ function SahaHaritasi({ benimKonum, depoKonum, rotalar, seciliHedefId }) {
         iconAnchor: [14, 14],
       });
 
+    // 1. "Ben" pini: silmeden yerinde güncelle (tıklanınca açık kalır)
     if (benimKonum && Number.isFinite(benimKonum.lat) && Number.isFinite(benimKonum.lng)) {
-      L.marker([benimKonum.lat, benimKonum.lng], { icon: makeIcon("#2563eb", "Ben") })
-        .bindPopup("<b>Mevcut Konumunuz</b><br/>Canlı GPS aktif")
-        .addTo(lg);
+      const popupHtml = `<div style="min-width:150px"><b>Mevcut Konumunuz</b><br/><span style="font-size:12px;color:#16a34a">● Canlı GPS aktif</span><br/><span style="font-size:11px;color:#64748b">${benimKonum.lat.toFixed(5)}, ${benimKonum.lng.toFixed(5)}</span></div>`;
+      if (!benMarkerRef.current) {
+        benMarkerRef.current = L.marker([benimKonum.lat, benimKonum.lng], { icon: makeIcon("#2563eb", "Ben") })
+          .bindPopup(popupHtml, { autoClose: false, closeOnClick: false })
+          .addTo(map);
+      } else {
+        benMarkerRef.current.setLatLng([benimKonum.lat, benimKonum.lng]);
+        benMarkerRef.current.setPopupContent(popupHtml);
+      }
       bounds.push([benimKonum.lat, benimKonum.lng]);
     }
 
-    // Ana depo konumu gizli tutuldugu icin haritada pinlenmez
-
+    // 2. Rota pinleri: mevcut markerları koru, sadece yeni/değişenleri güncelle
+    const guncelIdler = new Set();
     rotalar.forEach((r, idx) => {
       if (!r.durak || !Number.isFinite(r.durak.lat) || !Number.isFinite(r.durak.lng)) return;
+      const key = String(r.id);
+      guncelIdler.add(key);
+
       const seciliMi = seciliHedefId && String(r.id) === String(seciliHedefId);
       const renk = seciliMi ? "#e11d48" : r.durum === "pasif" ? "#64748b" : r.hazirMi ? "#16a34a" : "#d97706";
       const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${r.durak.lat},${r.durak.lng}`;
-      L.marker([r.durak.lat, r.durak.lng], { icon: makeIcon(renk, String(idx + 1)) })
-        .bindPopup(
-          `<div style="min-width:170px"><b>#${idx + 1} ${r.ad}</b><br/><span style="font-size:12px">${r.alincakMal || "Mal belirtilmedi"}</span>${
-            r.km !== null ? `<br/><span style="font-size:11px;color:#475569">Mesafe: ${r.km.toFixed(1)} km</span>` : ""
-          }<br/><a href="${navUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#2563eb;font-weight:600;font-size:12px">Yol Tarifi Başlat ↗</a></div>`
-        )
-        .addTo(lg);
+      const popupHtml = `<div style="min-width:170px"><b>#${idx + 1} ${r.ad}</b><br/><span style="font-size:12px">${r.alincakMal || "Mal belirtilmedi"}</span>${
+        r.km !== null ? `<br/><span style="font-size:11px;color:#475569">Mesafe: ${r.km.toFixed(1)} km</span>` : ""
+      }<br/><a href="${navUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#2563eb;font-weight:600;font-size:12px">Yol Tarifi Başlat ↗</a></div>`;
+
+      const mevcut = rotaMarkersRef.current.get(key);
+      if (!mevcut) {
+        const m = L.marker([r.durak.lat, r.durak.lng], { icon: makeIcon(renk, String(idx + 1)) })
+          .bindPopup(popupHtml, { autoClose: false, closeOnClick: false })
+          .addTo(map);
+        rotaMarkersRef.current.set(key, { marker: m, renk, label: String(idx + 1) });
+      } else {
+        mevcut.marker.setLatLng([r.durak.lat, r.durak.lng]);
+        mevcut.marker.setPopupContent(popupHtml);
+        if (mevcut.renk !== renk || mevcut.label !== String(idx + 1)) {
+          mevcut.marker.setIcon(makeIcon(renk, String(idx + 1)));
+          mevcut.renk = renk;
+          mevcut.label = String(idx + 1);
+        }
+      }
       bounds.push([r.durak.lat, r.durak.lng]);
     });
 
-    if (bounds.length > 1) {
-      mapInst.current.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
-    } else if (bounds.length === 1) {
-      mapInst.current.setView(bounds[0], 14);
+    // Silinen rotaların markerlarını temizle
+    for (const [key, item] of rotaMarkersRef.current.entries()) {
+      if (!guncelIdler.has(key)) {
+        item.marker.remove();
+        rotaMarkersRef.current.delete(key);
+      }
+    }
+
+    // Kamerayı sadece ilk yüklemede odakla (kullanıcı gezinirken sıfırlama)
+    if (!ilkOdakYapildi.current && bounds.length > 0) {
+      ilkOdakYapildi.current = true;
+      if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      else map.setView(bounds[0], 14);
     }
   }, [benimKonum, depoKonum, rotalar, seciliHedefId]);
 
