@@ -145,7 +145,7 @@ function MuhasebePanelSayfa({ activeTab }) {
           </div>
         )}
 
-        <section className="card p-0" aria-labelledby="hareket-tablo-title">
+        <section className="card p-0 min-w-0 max-w-full overflow-hidden" aria-labelledby="hareket-tablo-title">
           <div className="border-b border-border px-5 py-4 flex items-center justify-between">
             <h2 id="hareket-tablo-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
               Hareket Listesi ({filteredHareketler.length})

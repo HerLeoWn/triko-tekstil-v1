@@ -56,7 +56,7 @@ export default function PageHeader({
           )}
 
           {tabs.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex w-full max-w-full items-center gap-1.5 overflow-x-auto pb-1.5 sm:pb-0 touch-pan-x">
               {tabs.map((tab, idx) => (
                 <button
                   key={tab.id || idx}

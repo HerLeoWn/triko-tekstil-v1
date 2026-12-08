@@ -295,7 +295,7 @@ export default function DataTable({
         </div>
       )}
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full max-w-full overflow-x-auto touch-pan-x">
         <table className="table min-w-full" role="grid">
           <thead className={stickyHeader ? 'sticky top-0 z-10' : ''}>
             {table.getHeaderGroups().map((headerGroup) => (
