@@ -26,6 +26,34 @@ function KonumHaritaSecici({ lat, lng, onChange }) {
   const mapRef = useRef(null);
   const mapInst = useRef(null);
   const markerRef = useRef(null);
+  const [adresQuery, setAdresQuery] = useState("");
+  const [araniyor, setAraniyor] = useState(false);
+  const [aramaSonuclari, setAramaSonuclari] = useState([]);
+  const [aramaHata, setAramaHata] = useState("");
+
+  const adresAra = async () => {
+    const q = adresQuery.trim();
+    if (!q) return;
+    setAraniyor(true);
+    setAramaHata("");
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=tr&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url, { headers: { "Accept-Language": "tr" } });
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) {
+        setAramaHata("Adres bulunamadı. Mahalle, sokak ve ilçe adını kontrol edin.");
+        setAramaSonuclari([]);
+      } else {
+        setAramaSonuclari(data);
+        const ilk = data[0];
+        onChange(Number(parseFloat(ilk.lat).toFixed(6)), Number(parseFloat(ilk.lon).toFixed(6)));
+      }
+    } catch {
+      setAramaHata("Adres servisine ulaşılamadı, haritadan dokunarak seçebilirsiniz.");
+    } finally {
+      setAraniyor(false);
+    }
+  };
 
   useEffect(() => {
     if (!mapRef.current || mapInst.current) return;
@@ -71,15 +99,61 @@ function KonumHaritaSecici({ lat, lng, onChange }) {
   }, [lat, lng]);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={adresQuery}
+          onChange={(e) => setAdresQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              adresAra();
+            }
+          }}
+          placeholder="Örn: Kartaltepe Mahallesi 61. Sokak Bayrampaşa İstanbul"
+          className="inp inp-sm flex-1"
+        />
+        <button
+          type="button"
+          onClick={adresAra}
+          disabled={araniyor}
+          className="btn btn-sm shrink-0"
+        >
+          {araniyor ? "Aranıyor..." : "Haritada Bul"}
+        </button>
+      </div>
+
+      {aramaHata && <p className="text-xs text-danger">{aramaHata}</p>}
+
+      {aramaSonuclari.length > 1 && (
+        <div className="rounded-lg border border-border bg-surface-alt p-1.5 space-y-1 max-h-28 overflow-y-auto">
+          {aramaSonuclari.map((item) => (
+            <button
+              key={item.place_id}
+              type="button"
+              onClick={() => {
+                onChange(Number(parseFloat(item.lat).toFixed(6)), Number(parseFloat(item.lon).toFixed(6)));
+                setAramaSonuclari([]);
+              }}
+              className="block w-full text-left text-xs px-2 py-1 rounded hover:bg-primary-soft hover:text-primary truncate"
+            >
+              📍 {item.display_name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div ref={mapRef} className="h-56 w-full rounded-xl border border-border overflow-hidden z-0" />
-      <p className="text-xs text-ink-muted">Haritada dükkanın olduğu yere dokunarak konumu işaretleyebilirsiniz.</p>
+      <p className="text-xs text-ink-muted">
+        Adres yazıp <b>Haritada Bul</b> deyin veya haritada dükkanın üzerine dokunarak ince ayar yapın.
+      </p>
     </div>
   );
 }
 
 // Tüm dükkanları, ana depoyu ve canlı konumu tek haritada gösteren saha haritası
-function SahaHaritasi({ benimKonum, depoKonum, rotalar }) {
+function SahaHaritasi({ benimKonum, depoKonum, rotalar, seciliHedefId }) {
   const mapRef = useRef(null);
   const mapInst = useRef(null);
   const layerGroupRef = useRef(null);
@@ -132,7 +206,8 @@ function SahaHaritasi({ benimKonum, depoKonum, rotalar }) {
 
     rotalar.forEach((r, idx) => {
       if (!r.durak || !Number.isFinite(r.durak.lat) || !Number.isFinite(r.durak.lng)) return;
-      const renk = r.durum === "pasif" ? "#64748b" : r.hazirMi ? "#16a34a" : "#d97706";
+      const seciliMi = seciliHedefId && String(r.id) === String(seciliHedefId);
+      const renk = seciliMi ? "#e11d48" : r.durum === "pasif" ? "#64748b" : r.hazirMi ? "#16a34a" : "#d97706";
       const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${r.durak.lat},${r.durak.lng}`;
       L.marker([r.durak.lat, r.durak.lng], { icon: makeIcon(renk, String(idx + 1)) })
         .bindPopup(
@@ -149,7 +224,7 @@ function SahaHaritasi({ benimKonum, depoKonum, rotalar }) {
     } else if (bounds.length === 1) {
       mapInst.current.setView(bounds[0], 14);
     }
-  }, [benimKonum, depoKonum, rotalar]);
+  }, [benimKonum, depoKonum, rotalar, seciliHedefId]);
 
   return <div ref={mapRef} className="h-[400px] sm:h-[460px] w-full rounded-2xl border border-border overflow-hidden z-0" />;
 }
@@ -170,6 +245,14 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const [etaModalOpen, setEtaModalOpen] = useState(false);
   const [etaDakika, setEtaDakika] = useState(15);
   const [aktifEta, setAktifEta] = useState(null);
+  const [seciliHedefId, setSeciliHedefId] = useState(() => localStorage.getItem("triko_fasoncu_hedef_id") || "");
+
+  const hedefSec = (id) => {
+    const strId = id ? String(id) : "";
+    setSeciliHedefId(strId);
+    if (strId) localStorage.setItem("triko_fasoncu_hedef_id", strId);
+    else localStorage.removeItem("triko_fasoncu_hedef_id");
+  };
 
   useEffect(() => {
     if (propTab && propTab !== activeTab) setActiveTab(propTab);
@@ -244,6 +327,12 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         };
       })
       .sort((a, b) => {
+        // 0. Fasoncunun kabul ettiği (seçtiği) hedef dükkan her zaman en üstte
+        if (seciliHedefId) {
+          const aSecili = String(a.id) === String(seciliHedefId);
+          const bSecili = String(b.id) === String(seciliHedefId);
+          if (aSecili !== bSecili) return aSecili ? -1 : 1;
+        }
         // 1. Pasifler her zaman en altta
         if (a.durum !== b.durum) return a.durum === 'aktif' ? -1 : 1;
         // 2. İkisi de aktifse: hazır olan (süresi 0) en üstte
@@ -258,7 +347,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         const skorB = (b.kalanSn / 60) + (b.km ?? 5) * 3;
         return skorA - skorB;
       });
-  }, [data.fasoncu_rotalar, benimKonum, simdi]);
+  }, [data.fasoncu_rotalar, benimKonum, simdi, seciliHedefId]);
 
   // Ana depoya tahmini süreyi hesapla
   const depoyaTahminiDkHesapla = () => {
@@ -467,31 +556,102 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
           const depoKm = benimKonum && depoObj?.lat && depoObj?.lng
             ? mesafeKm(benimKonum.lat, benimKonum.lng, depoObj.lat, depoObj.lng)
             : null;
-          const hazirDuraklar = siraliRotalar.filter((r) => r.durum === 'aktif' && r.durak);
-          const enYakin = hazirDuraklar[0] || null;
+          const aktifDuraklar = siraliRotalar.filter((r) => r.durum === 'aktif' && r.durak);
+          const seciliDurak = aktifDuraklar.find((r) => String(r.id) === String(seciliHedefId)) || null;
+          const hedefDurak = seciliDurak || aktifDuraklar[0] || null;
 
-          // Çoklu duraklı Google Maps rota linki
-          const cokluRotaUrl = (() => {
-            if (!hazirDuraklar.length) return null;
-            const origin = benimKonum ? `${benimKonum.lat},${benimKonum.lng}` : "";
-            const waypoints = hazirDuraklar.map((r) => `${r.durak.lat},${r.durak.lng}`).join("|");
-            const dest = depoObj?.lat && depoObj?.lng
-              ? `${depoObj.lat},${depoObj.lng}`
-              : `${hazirDuraklar[hazirDuraklar.length - 1].durak.lat},${hazirDuraklar[hazirDuraklar.length - 1].durak.lng}`;
-            return `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${origin}` : ""}&destination=${dest}&waypoints=${encodeURIComponent(waypoints)}`;
-          })();
+          // Seçilen hedef dükkana doğrudan rota linki (bulunduğu konumdan hedef dükkana)
+          const seciliRotaUrl = hedefDurak
+            ? `https://www.google.com/maps/dir/?api=1${benimKonum ? `&origin=${benimKonum.lat},${benimKonum.lng}` : ""}&destination=${hedefDurak.durak.lat},${hedefDurak.durak.lng}`
+            : null;
 
           return (
             <div className="space-y-4">
+              {/* Fasoncu Hedef Seçim Sorusu ("Hangisine Gideceksin?") */}
+              {aktifDuraklar.length > 0 && (
+                <div className="card p-4 border-primary/50 bg-primary-soft/20 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                        {seciliDurak ? "Seçili Hedef Dükkan (Rotasyon Oluşturuldu)" : "Hangisine Gideceksin?"}
+                      </p>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        {seciliDurak
+                          ? `Bulunduğunuz konumdan ${seciliDurak.ad} noktasına rota hazır.`
+                          : "Hazır veya yakın dükkanlardan hangisine gideceğinizi seçin, konumunuzdan otomatik rota açılsın."}
+                      </p>
+                    </div>
+                    {seciliDurak && (
+                      <button type="button" onClick={() => hedefSec("")} className="btn-ghost btn-sm text-xs">
+                        Hedefi Değiştir
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {aktifDuraklar.map((d) => {
+                      const buSecili = String(d.id) === String(seciliHedefId);
+                      const dUrl = `https://www.google.com/maps/dir/?api=1${benimKonum ? `&origin=${benimKonum.lat},${benimKonum.lng}` : ""}&destination=${d.durak.lat},${d.durak.lng}`;
+                      return (
+                        <div
+                          key={d.id}
+                          className={`rounded-xl border p-3 transition-all flex flex-col justify-between gap-2.5 ${
+                            buSecili ? "border-primary bg-surface shadow-soft ring-1 ring-primary" : "border-border bg-surface/80"
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-sm text-ink truncate">{d.ad}</span>
+                              {d.km !== null && (
+                                <Badge variant={d.km <= 2 ? "success" : "outline-primary"} size="sm">
+                                  {d.km.toFixed(1)} km
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-ink-muted mt-1 truncate">{d.alincakMal || "Mal bilgisi yok"}</p>
+                            <p className="text-[11px] mt-1 font-medium text-success">
+                              {d.kalanSn > 0 ? `Çıkışa: ${formatSure(d.kalanSn)}` : "● Ürün Hazır"}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => hedefSec(d.id)}
+                              className={`btn-sm flex-1 text-xs font-semibold rounded-lg py-1.5 transition-colors ${
+                                buSecili ? "bg-primary text-white" : "bg-primary-soft text-primary hover:bg-primary hover:text-white"
+                              }`}
+                            >
+                              {buSecili ? "✓ Seçili Hedef" : "Buna Gidiyorum"}
+                            </button>
+                            <a
+                              href={dUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => hedefSec(d.id)}
+                              className="btn-ghost btn-sm text-xs shrink-0"
+                            >
+                              Rota ↗
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Saha Özet Kartları */}
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="card p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">En Yakın Hazır Dükkan</p>
-                  <p className="mt-1 text-base font-semibold text-ink truncate">
-                    {enYakin ? `${enYakin.ad}${enYakin.km !== null ? ` (${enYakin.km.toFixed(1)} km)` : ""}` : "Aktif durak yok"}
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+                    {seciliDurak ? "Kabul Edilen Hedef" : "Önerilen En Yakın Dükkan"}
                   </p>
-                  {enYakin?.alincakMal && (
-                    <p className="text-xs text-ink-muted truncate mt-0.5">{enYakin.alincakMal}</p>
+                  <p className="mt-1 text-base font-semibold text-ink truncate">
+                    {hedefDurak ? `${hedefDurak.ad}${hedefDurak.km !== null ? ` (${hedefDurak.km.toFixed(1)} km)` : ""}` : "Aktif durak yok"}
+                  </p>
+                  {hedefDurak?.alincakMal && (
+                    <p className="text-xs text-ink-muted truncate mt-0.5">{hedefDurak.alincakMal}</p>
                   )}
                 </div>
 
@@ -505,12 +665,14 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
 
                 <div className="card p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplu Tur Rotası</p>
-                    <p className="mt-1 text-sm font-medium text-ink">{hazirDuraklar.length} aktif durak + Ana Depo</p>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Hedef Navigasyon</p>
+                    <p className="mt-1 text-sm font-medium text-ink truncate">
+                      {hedefDurak ? hedefDurak.ad : "Durak seçilmedi"}
+                    </p>
                   </div>
-                  {cokluRotaUrl && (
+                  {seciliRotaUrl && (
                     <a
-                      href={cokluRotaUrl}
+                      href={seciliRotaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-sm shrink-0"
@@ -535,7 +697,7 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                   </button>
                 </div>
 
-                <SahaHaritasi benimKonum={benimKonum} depoKonum={depoObj} rotalar={siraliRotalar} />
+                <SahaHaritasi benimKonum={benimKonum} depoKonum={depoObj} rotalar={siraliRotalar} seciliHedefId={seciliHedefId} />
               </div>
             </div>
           );
