@@ -157,78 +157,108 @@ router.delete('/api/cuvallar/:id', wrap((req, res) => {
 
 
 
-// Depolar arası transfer (dış sevkiyat/giden tablosunu kirletmeden depo_id taşır)
+// Depolar arası transfer (çoklu model, karma çuval kompozisyonu ve seri bazlı aktarım destekli)
 router.post('/api/cuvallar/transfer', wrap((req, res) => {
   const kaynakDepoId = depoGecerli(req.body.kaynakDepoId);
   const hedefDepoId = depoGecerli(req.body.hedefDepoId);
   if (kaynakDepoId === hedefDepoId) throw new Error('Kaynak ve hedef depo aynı olamaz.');
 
-  const kod = String(req.body.kod ?? '').trim();
-  const renk = String(req.body.renk ?? '').trim();
-  const mod = req.body.mod === 'seri' ? 'seri' : 'cuval'; // 'cuval' veya 'seri'
-  const miktar = parseInt(req.body.miktar, 10);
-
-  if (!kod) throw new Error('Ürün kodu seçin.');
-  if (!(miktar > 0)) throw new Error('Aktarılacak miktar 1 veya daha büyük olmalı.');
+  // Hem yeni çoklu kalem dizisini (kalemler) hem geriye dönük tekil gövdeyi destekle
+  const hamKalemler = Array.isArray(req.body.kalemler) && req.body.kalemler.length
+    ? req.body.kalemler
+    : [{
+        kod: req.body.kod,
+        renk: req.body.renk,
+        kompozisyon: req.body.kompozisyon,
+        mod: req.body.mod,
+        miktar: req.body.miktar,
+      }];
 
   const t = now();
-  let ozet = '';
+  const ozetler = [];
+
+  const parcaImzasi = (r) => {
+    const parcalar = guvenliParse(r.parcalar, null);
+    if (Array.isArray(parcalar) && parcalar.length) {
+      return parcalar
+        .filter((p) => Number(p.seri || 0) > 0)
+        .map((p) => `${String(p.renk || '').trim()} ${Number(p.seri)}`)
+        .join(' + ');
+    }
+    const s = guvenliParse(r.seriler, []).length;
+    return `${String(r.renk || '').trim()} ${s}`;
+  };
 
   db.transaction(() => {
-    if (mod === 'cuval') {
-      // Kaynak depodaki eşleşen çuvalları bul
-      const adaylar = db.prepare(`SELECT * FROM cuvallar WHERE kod = ? COLLATE NOCASE AND depo_id = ? ORDER BY olusturma`)
-        .all(kod, kaynakDepoId)
-        .filter((r) => {
-          if (!renk) return true;
+    for (let idx = 0; idx < hamKalemler.length; idx++) {
+      const k = hamKalemler[idx];
+      const kod = String(k.kod ?? '').trim();
+      const renk = String(k.renk ?? '').trim();
+      const kompozisyon = String(k.kompozisyon ?? '').trim();
+      const mod = k.mod === 'seri' ? 'seri' : 'cuval';
+      const miktar = parseInt(k.miktar, 10);
+
+      if (!kod) throw new Error(`${idx + 1}. satırda ürün kodu seçilmedi.`);
+      if (!(miktar > 0)) throw new Error(`${kod}: Aktarılacak miktar 1 veya daha büyük olmalı.`);
+
+      if (mod === 'cuval') {
+        const adaylar = db.prepare(`SELECT * FROM cuvallar WHERE kod = ? COLLATE NOCASE AND depo_id = ? ORDER BY olusturma`)
+          .all(kod, kaynakDepoId)
+          .filter((r) => {
+            if (kompozisyon) {
+              return parcaImzasi(r).toLowerCase() === kompozisyon.toLowerCase();
+            }
+            if (!renk) return true;
+            const parcalar = guvenliParse(r.parcalar, null);
+            if (Array.isArray(parcalar) && parcalar.length) {
+              return parcalar.some((p) => String(p.renk || '').toLowerCase() === renk.toLowerCase() && p.seri > 0);
+            }
+            return String(r.renk || '').toLowerCase() === renk.toLowerCase();
+          });
+
+        if (adaylar.length < miktar) {
+          const etiket = kompozisyon || renk || 'tüm renkler';
+          throw new Error(`${kod} (${etiket}): Kaynak depoda yeterli çuval yok (mevcut: ${adaylar.length} çuval).`);
+        }
+
+        const secilen = adaylar.slice(0, miktar);
+        const upd = db.prepare(`UPDATE cuvallar SET depo_id = ?, guncelleme = ? WHERE id = ?`);
+        let toplamSeri = 0;
+        for (const c of secilen) {
+          upd.run(hedefDepoId, t, c.id);
+          toplamSeri += guvenliParse(c.seriler, []).length;
+        }
+        const detay = kompozisyon || renk || 'karışık';
+        ozetler.push(`${kod} (${detay}) · ${miktar} çuval / ${toplamSeri} seri`);
+        logH('depo transferi', kod, detay, `${depoAd(kaynakDepoId)} → ${depoAd(hedefDepoId)}: ${miktar} çuval (${toplamSeri} seri)`);
+      } else {
+        if (!renk) throw new Error(`${kod}: Seri bazlı transfer için renk seçin.`);
+        const adaylar = db.prepare(`SELECT * FROM cuvallar WHERE kod = ? COLLATE NOCASE AND depo_id = ?`).all(kod, kaynakDepoId);
+        let mevcutSeri = 0;
+        let cuvalIci = 6;
+        for (const r of adaylar) {
+          cuvalIci = r.cuval_ici || cuvalIci;
           const parcalar = guvenliParse(r.parcalar, null);
           if (Array.isArray(parcalar) && parcalar.length) {
-            return parcalar.some((p) => String(p.renk || '').toLowerCase() === renk.toLowerCase() && p.seri > 0);
+            for (const p of parcalar) {
+              if (String(p.renk || '').toLowerCase() === renk.toLowerCase()) mevcutSeri += Number(p.seri || 0);
+            }
+          } else if (String(r.renk || '').toLowerCase() === renk.toLowerCase()) {
+            mevcutSeri += guvenliParse(r.seriler, []).length;
           }
-          return String(r.renk || '').toLowerCase() === renk.toLowerCase();
-        });
-
-      if (adaylar.length < miktar) {
-        throw new Error(`Kaynak depoda yeterli çuval yok (mevcut: ${adaylar.length} çuval).`);
-      }
-
-      const secilen = adaylar.slice(0, miktar);
-      const upd = db.prepare(`UPDATE cuvallar SET depo_id = ?, guncelleme = ? WHERE id = ?`);
-      let toplamSeri = 0;
-      for (const c of secilen) {
-        upd.run(hedefDepoId, t, c.id);
-        toplamSeri += guvenliParse(c.seriler, []).length;
-      }
-      ozet = `${depoAd(kaynakDepoId)} → ${depoAd(hedefDepoId)}: ${miktar} çuval (${toplamSeri} seri)`;
-    } else {
-      if (!renk) throw new Error('Seri bazlı transfer için renk seçin.');
-      // Kaynak depoda yeterli seri var mı kontrol et
-      const adaylar = db.prepare(`SELECT * FROM cuvallar WHERE kod = ? COLLATE NOCASE AND depo_id = ?`).all(kod, kaynakDepoId);
-      let mevcutSeri = 0;
-      let cuvalIci = 6;
-      for (const r of adaylar) {
-        cuvalIci = r.cuval_ici || cuvalIci;
-        const parcalar = guvenliParse(r.parcalar, null);
-        if (Array.isArray(parcalar) && parcalar.length) {
-          for (const p of parcalar) {
-            if (String(p.renk || '').toLowerCase() === renk.toLowerCase()) mevcutSeri += Number(p.seri || 0);
-          }
-        } else if (String(r.renk || '').toLowerCase() === renk.toLowerCase()) {
-          mevcutSeri += guvenliParse(r.seriler, []).length;
         }
+        if (mevcutSeri < miktar) {
+          throw new Error(`${kod} (${renk}): Kaynak depoda yeterli seri yok (mevcut: ${mevcutSeri} seri).`);
+        }
+        const dus = renktenDus(kod, renk, miktar, kaynakDepoId);
+        geriEkle(kod, renk, miktar, dus.cuvalIci || cuvalIci, hedefDepoId);
+        ozetler.push(`${kod} (${renk}) · ${miktar} seri`);
+        logH('depo transferi', kod, renk, `${depoAd(kaynakDepoId)} → ${depoAd(hedefDepoId)}: ${miktar} seri`);
       }
-      if (mevcutSeri < miktar) {
-        throw new Error(`Kaynak depoda yeterli seri yok (mevcut: ${mevcutSeri} seri).`);
-      }
-      const dus = renktenDus(kod, renk, miktar, kaynakDepoId);
-      geriEkle(kod, renk, miktar, dus.cuvalIci || cuvalIci, hedefDepoId);
-      ozet = `${depoAd(kaynakDepoId)} → ${depoAd(hedefDepoId)}: ${miktar} seri`;
     }
-
-    logH('depo transferi', kod, renk || 'karma', ozet);
   })();
 
-  res.json({ ok: true, mesaj: ozet });
+  res.json({ ok: true, mesaj: `${depoAd(kaynakDepoId)} → ${depoAd(hedefDepoId)}: ${ozetler.join(', ')}` });
 }));
 
 export default router;
