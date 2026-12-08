@@ -3,12 +3,58 @@ import { useTriko } from '../hooks/useTriko.js';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import DataTable from '../components/ui/DataTable.jsx';
 import { StatCards, MUHASEBE_OZET_CARDS } from '../components/ui/StatCards.jsx';
-import { Badge, DurumBadge } from '../components/ui/Badge';
+import { Badge, DurumBadge, DepoBadge } from '../components/ui/Badge';
 import { swatch } from '../renk.js';
 
 function MuhasebePanelSayfa({ activeTab }) {
   const { data, refresh: trikoRefresh } = useTriko({ muhasebe: true });
   const [filterTip, setFilterTip] = useState('tum');
+  const [seciliDepo, setSeciliDepo] = useState('');
+
+  // Anlık depo + ürün + renk kırılımı (aktif çuvallar üzerinden)
+  const anlikStokListesi = useMemo(() => {
+    const map = {};
+    (data.cuvallar || []).forEach((c) => {
+      if (c.durum && c.durum !== 'aktif') return;
+      const depoAd = c.depo_ad || c.depo || 'Belirsiz Depo';
+      const kod = c.kod || '-';
+      const urunAd = c.ad || c.urun_ad || '';
+      const renk = c.renk || '-';
+      const seri = Number(c.seri ?? c.kalan_seri ?? 0);
+      const tam = c.kismi ? 0 : 1;
+      const kismiSeri = c.kismi ? seri : 0;
+
+      if (seri <= 0) return;
+
+      const key = `${depoAd}__${kod}__${renk}`;
+      if (!map[key]) {
+        map[key] = {
+          id: key,
+          depo: depoAd,
+          kod,
+          urunAd,
+          renk,
+          toplamSeri: 0,
+          cuvalSayisi: 0,
+          kismiSeri: 0,
+        };
+      }
+      map[key].toplamSeri += seri;
+      map[key].cuvalSayisi += tam;
+      map[key].kismiSeri += kismiSeri;
+    });
+
+    return Object.values(map).sort((a, b) => {
+      if (a.depo !== b.depo) return a.depo.localeCompare(b.depo, 'tr');
+      if (a.kod !== b.kod) return a.kod.localeCompare(b.kod, 'tr');
+      return b.toplamSeri - a.toplamSeri;
+    });
+  }, [data.cuvallar]);
+
+  const filtrelenmisStok = useMemo(() => {
+    if (!seciliDepo) return anlikStokListesi;
+    return anlikStokListesi.filter((item) => item.depo === seciliDepo);
+  }, [anlikStokListesi, seciliDepo]);
 
   const tumHareketler = useMemo(() => {
     const liste = [];
@@ -93,13 +139,27 @@ function MuhasebePanelSayfa({ activeTab }) {
   }, [tumHareketler, data.stok, data.hareket]);
 
   const tipCards = useMemo(() => [
-    { ...MUHASEBE_OZET_CARDS[0], label: 'Görevler', value: stats.gorev.seri, subtitle: `${stats.gorev.count} görev` },
+    { ...MUHASEBE_OZET_CARDS[0], title: 'Görevler', value: stats.gorev.seri, subtitle: `${stats.gorev.count} görev` },
     { ...MUHASEBE_OZET_CARDS[1], value: stats.giden.seri, subtitle: `${stats.giden.count} sevkiyat` },
-    { ...MUHASEBE_OZET_CARDS[2], label: 'Son Hareketler', value: stats.islem.count, subtitle: 'Kayıtlı işlem' },
+    { ...MUHASEBE_OZET_CARDS[2], title: 'Son Hareketler', value: stats.islem.count, subtitle: 'Kayıtlı işlem' },
     { ...MUHASEBE_OZET_CARDS[3], value: stats.stok.seri, subtitle: 'Mevcut stok' },
   ], [stats]);
 
   const handleExport = useCallback(() => {
+    if (activeTab === 'ozet') {
+      const headers = ['Depo', 'Ürün Kodu', 'Ürün Adı', 'Renk', 'Toplam Seri', 'Tam Çuval', 'Kısmi Seri'];
+      const rows = filtrelenmisStok.map((s) => [
+        s.depo, s.kod, s.urunAd, s.renk, s.toplamSeri, s.cuvalSayisi, s.kismiSeri,
+      ]);
+      const csv = [headers, ...rows].map((r) => r.map((v) => `"${v}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `muhasebe-anlik-stok-${new Date().toLocaleDateString('sv-SE')}.csv`;
+      link.click();
+      return;
+    }
+
     const headers = ['Tarih', 'Saat', 'Tip', 'Depo/Kaynak', 'Ürün', 'Renk', 'Seri', 'Çuval', 'Not'];
     const rows = filteredHareketler.map((h) => [
       h.tarih, h.saat, h.tipLabel, h.depo, h.urun, h.renk, h.toplamSeri, h.cuval, h.not,
@@ -108,20 +168,20 @@ function MuhasebePanelSayfa({ activeTab }) {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `muhasebe-hareketler-${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `muhasebe-hareketler-${new Date().toLocaleDateString('sv-SE')}.csv`;
     link.click();
-  }, [filteredHareketler]);
+  }, [activeTab, filtrelenmisStok, filteredHareketler]);
 
   return (
     <div className="min-h-screen bg-bg pb-10 w-full max-w-full overflow-x-hidden">
       <PageHeader
-        title={activeTab === 'ozet' ? 'Muhasebe — Depo Özeti' : 'Muhasebe Paneli'}
-        subtitle="Stok özeti, sevkiyatlar ve işlem hareketleri"
+        title={activeTab === 'ozet' ? 'Muhasebe — Anlık Depo & Stok Özeti' : 'Muhasebe Paneli'}
+        subtitle={activeTab === 'ozet' ? 'Depo bazlı ürün, renk ve seri dağılımı' : 'Stok özeti, sevkiyatlar ve işlem hareketleri'}
         actions={[
           { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
           { label: 'CSV Dışa Aktar', onClick: handleExport, variant: 'ghost', icon: 'download' },
         ]}
-        tabs={[
+        tabs={activeTab === 'ozet' ? [] : [
           { id: 'tum', label: 'Tümü', count: tumHareketler.length },
           { id: 'giden', label: 'Giden', count: stats.giden.count },
           { id: 'gorev', label: 'Görevler', count: stats.gorev.count },
@@ -134,58 +194,171 @@ function MuhasebePanelSayfa({ activeTab }) {
       <main className="mx-auto max-w-7xl w-full overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
         <StatCards cards={tipCards} columns={4} className="mb-6" />
 
-        {activeTab === 'ozet' && data.ozet?.depolar && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-            {data.ozet.depolar.map((d, i) => (
-              <div key={i} className="card p-4">
-                <h3 className="font-semibold text-ink">{d.depo}</h3>
-                <p className="text-sm text-ink-muted mt-1">{d.seri} seri · {d.cuval} çuval</p>
-              </div>
-            ))}
-          </div>
-        )}
+        {activeTab === 'ozet' ? (
+          <div className="space-y-6">
+            {data.ozet?.depolar && (
+              <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setSeciliDepo('')}
+                  className={`card p-4 text-left transition-all ${
+                    seciliDepo === '' ? 'border-primary ring-1 ring-primary bg-primary-soft/20' : 'hover:border-primary/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold text-ink">Tüm Depolar</h3>
+                    {seciliDepo === '' && <Badge variant="primary" size="sm">Seçili</Badge>}
+                  </div>
+                  <p className="text-sm text-ink-muted mt-1">
+                    {data.stok?.totals?.seri || 0} seri · {data.stok?.totals?.cuval || 0} çuval
+                  </p>
+                </button>
 
-        <section className="card p-0 min-w-0 max-w-full overflow-hidden" aria-labelledby="hareket-tablo-title">
-          <div className="border-b border-border px-5 py-4 flex items-center justify-between">
-            <h2 id="hareket-tablo-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-              Hareket Listesi ({filteredHareketler.length})
-            </h2>
+                {data.ozet.depolar.map((d, i) => {
+                  const aktif = seciliDepo === d.depo;
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      onClick={() => setSeciliDepo(aktif ? '' : d.depo)}
+                      className={`card p-4 text-left transition-all ${
+                        aktif ? 'border-primary ring-1 ring-primary bg-primary-soft/20' : 'hover:border-primary/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold text-ink truncate">{d.depo}</h3>
+                        {aktif && <Badge variant="primary" size="sm">Seçili</Badge>}
+                      </div>
+                      <p className="text-sm text-ink-muted mt-1">{d.seri} seri · {d.cuval} çuval</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <section className="card p-0 min-w-0 max-w-full overflow-hidden" aria-labelledby="anlik-stok-title">
+              <div className="border-b border-border px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="anlik-stok-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+                    Anlık Stok Dağılımı — {seciliDepo || 'Tüm Depolar'} ({filtrelenmisStok.length} kalem)
+                  </h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Hangi depoda hangi üründen ve renkten kaç seri bulunduğunu gösterir
+                  </p>
+                </div>
+                {seciliDepo && (
+                  <button
+                    type="button"
+                    onClick={() => setSeciliDepo('')}
+                    className="btn-ghost btn-sm text-xs"
+                  >
+                    Filtreyi Temizle
+                  </button>
+                )}
+              </div>
+
+              <DataTable
+                data={filtrelenmisStok}
+                columns={[
+                  {
+                    key: 'depo',
+                    header: 'Depo',
+                    className: 'min-w-[140px]',
+                    render: (v) => <DepoBadge depoAdi={v} />,
+                  },
+                  {
+                    key: 'kod',
+                    header: 'Ürün Kodu',
+                    className: 'min-w-[110px] font-semibold text-ink',
+                  },
+                  {
+                    key: 'urunAd',
+                    header: 'Ürün Adı',
+                    className: 'min-w-[170px] text-ink',
+                    render: (v) => v || '-',
+                  },
+                  {
+                    key: 'renk',
+                    header: 'Renk',
+                    className: 'min-w-[110px]',
+                    render: (v) => v && v !== '-' ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium"
+                        style={{ background: swatch(v).bg, color: swatch(v).fg }}
+                      >
+                        {v}
+                      </span>
+                    ) : '-',
+                  },
+                  {
+                    key: 'toplamSeri',
+                    header: 'Mevcut Seri',
+                    className: 'tabular-nums text-right min-w-[100px] font-bold text-primary',
+                    render: (v) => `${v} seri`,
+                  },
+                  {
+                    key: 'cuvalSayisi',
+                    header: 'Tam Çuval',
+                    className: 'tabular-nums text-right min-w-[90px]',
+                    render: (v) => (v > 0 ? `${v} çuval` : '-'),
+                  },
+                  {
+                    key: 'kismiSeri',
+                    header: 'Kısmi Seri',
+                    className: 'tabular-nums text-right min-w-[90px] text-warning',
+                    render: (v) => (v > 0 ? `${v} seri` : '-'),
+                  },
+                ]}
+                pageSize={25}
+                sortable
+                filterable
+                emptyMessage="Seçili depoda aktif stok bulunamadı"
+              />
+            </section>
           </div>
-          <DataTable
-            data={filteredHareketler}
-            columns={[
-              { key: 'tarih', header: 'Tarih', className: 'min-w-[110px] whitespace-nowrap' },
-              { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
-              {
-                key: 'tip',
-                header: 'Tip',
-                className: 'min-w-[120px]',
-                render: (v, row) => <Badge variant={v === 'giden' ? 'outline-primary' : 'outline-accent'} size="sm">{row.tipLabel}</Badge>,
-              },
-              { key: 'depo', header: 'Depo / Kaynak', className: 'min-w-[130px]' },
-              { key: 'urun', header: 'Ürün', className: 'min-w-[120px] font-semibold' },
-              {
-                key: 'renk',
-                header: 'Renk',
-                className: 'min-w-[90px]',
-                render: (v) => v && v !== '-' ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
-                        style={{ background: swatch(v).bg, color: swatch(v).fg }}>
-                    {v}
-                  </span>
-                ) : '-',
-              },
-              { key: 'toplamSeri', header: 'Seri', className: 'tabular-nums text-right min-w-[80px] font-medium text-primary' },
-              { key: 'cuval', header: 'Çuval', className: 'tabular-nums text-right min-w-[70px]' },
-              { key: 'not', header: 'Açıklama / Not', className: 'min-w-[180px] text-ink-muted' },
-              { key: 'durum', header: 'Durum', width: '110px', render: (v) => <DurumBadge durum={v} size="sm" /> },
-            ]}
-            pageSize={20}
-            sortable
-            filterable
-            emptyMessage="Kayıt bulunamadı"
-          />
-        </section>
+        ) : (
+          <section className="card p-0 min-w-0 max-w-full overflow-hidden" aria-labelledby="hareket-tablo-title">
+            <div className="border-b border-border px-5 py-4 flex items-center justify-between">
+              <h2 id="hareket-tablo-title" className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+                Hareket Listesi ({filteredHareketler.length})
+              </h2>
+            </div>
+            <DataTable
+              data={filteredHareketler}
+              columns={[
+                { key: 'tarih', header: 'Tarih', className: 'min-w-[110px] whitespace-nowrap' },
+                { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
+                {
+                  key: 'tip',
+                  header: 'Tip',
+                  className: 'min-w-[120px]',
+                  render: (v, row) => <Badge variant={v === 'giden' ? 'outline-primary' : 'outline-accent'} size="sm">{row.tipLabel}</Badge>,
+                },
+                { key: 'depo', header: 'Depo / Kaynak', className: 'min-w-[130px]' },
+                { key: 'urun', header: 'Ürün', className: 'min-w-[120px] font-semibold' },
+                {
+                  key: 'renk',
+                  header: 'Renk',
+                  className: 'min-w-[90px]',
+                  render: (v) => v && v !== '-' ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
+                          style={{ background: swatch(v).bg, color: swatch(v).fg }}>
+                      {v}
+                    </span>
+                  ) : '-',
+                },
+                { key: 'toplamSeri', header: 'Seri', className: 'tabular-nums text-right min-w-[80px] font-medium text-primary' },
+                { key: 'cuval', header: 'Çuval', className: 'tabular-nums text-right min-w-[70px]' },
+                { key: 'not', header: 'Açıklama / Not', className: 'min-w-[180px] text-ink-muted' },
+                { key: 'durum', header: 'Durum', width: '110px', render: (v) => <DurumBadge durum={v} size="sm" /> },
+              ]}
+              pageSize={20}
+              sortable
+              filterable
+              emptyMessage="Kayıt bulunamadı"
+            />
+          </section>
+        )}
       </main>
     </div>
   );
