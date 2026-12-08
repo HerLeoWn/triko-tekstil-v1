@@ -51,7 +51,7 @@ router.get('/api/yedek/indir', wrap((req, res) => {
 }));
 
 // İndirilen tam yedek dosyasını birebir eksiksiz geri yükler
-router.post('/api/yedek/yukle-dosya', wrap((req, res) => {
+router.post('/api/yedek/yukle-dosya', wrap(async (req, res) => {
   const paket = req.body;
   if (!paket || typeof paket !== 'object' || !paket.tablolar || typeof paket.tablolar !== 'object') {
     return res.status(400).json({ error: 'Geçersiz yedek dosyası formatı.' });
