@@ -285,6 +285,17 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
     }
   };
 
+  const handleBildirimSil = async (id) => {
+    if (!window.confirm('Bu mal bildirimi silinsin mi?')) return;
+    try {
+      await (api.del ? api.del(`/api/gelen/${id}`) : api.delete(`/api/gelen/${id}`));
+      await trikoRefresh();
+      if (window.trikoToast) window.trikoToast('Bildirim silindi');
+    } catch (err) {
+      (window.trikoToast ? (m) => window.trikoToast(m, "Uyarı") : alert)(err.message);
+    }
+  };
+
   // Gelen mal bildirimleri
   const bildirimler = useMemo(() => {
     return (data.gelen || []).map((g) => {
@@ -320,19 +331,18 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   return (
     <div className="min-h-screen bg-bg pb-10">
       <PageHeader
-        title="Fasoncu Paneli"
-        subtitle="Akıllı rota sırası, mal bildirimleri ve ana depo varış bildirimi"
+        title={activeTab === 'bildirimler' ? 'Mal Bildirimleri' : 'Rotasyonlar'}
+        subtitle={
+          activeTab === 'bildirimler'
+            ? 'Gönderdiğiniz mal bildirimlerinin onay durumu ve geçmişi'
+            : 'Akıllı rota sırası, dükkan mesafeleri ve ana depo varış bildirimi'
+        }
+        searchPlaceholder=""
         actions={[
           { label: 'Ana Depoya Geliyorum', onClick: handleDepoyaGeliyorumAc, variant: 'primary', icon: 'truck' },
           { label: 'Dükkan Ekle', onClick: () => handleRotaModalAc(null), variant: 'ghost', icon: 'plus' },
           { label: 'Mal Bildir', onClick: () => setBildirimFormOpen(true), variant: 'ghost', icon: 'plus' },
         ]}
-        tabs={[
-          { id: 'rotasyonlar', label: 'Rotasyonlar (Sıralı)', icon: 'repeat', count: siraliRotalar.length },
-          { id: 'bildirimler', label: 'Mal Bildirimleri', icon: 'list', count: bildirimler.length },
-        ]}
-        activeTab={activeTab}
-        onTabChange={handleTabSelect}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -554,7 +564,22 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                     </span>
                   ) : '-',
                 },
-                { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[300px] text-ink-muted' },
+                { key: 'not', header: 'Not', className: 'min-w-[150px] truncate max-w-[260px] text-ink-muted' },
+                {
+                  key: 'actions',
+                  header: 'İşlem',
+                  className: 'w-[80px] text-right',
+                  render: (_, row) => (
+                    <button
+                      type="button"
+                      onClick={() => handleBildirimSil(row.id)}
+                      className="btn-ghost btn-sm text-xs text-danger hover:bg-danger-soft"
+                      title="Bildirimi sil"
+                    >
+                      Sil
+                    </button>
+                  ),
+                },
               ]}
               pageSize={10}
               sortable
