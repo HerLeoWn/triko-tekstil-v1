@@ -167,35 +167,35 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             <DataTable
               data={urunGruplari}
               columns={[
-                { key: 'kod', header: 'Kod', className: 'font-semibold min-w-[120px]' },
-                { key: 'ad', header: 'Ürün Adı', className: 'min-w-[200px]' },
+                { key: 'kod', header: 'Kod', className: 'font-semibold min-w-[72px] whitespace-nowrap' },
+                { key: 'ad', header: 'Ürün Adı', className: 'min-w-[140px]' },
                 {
                   key: 'seri',
                   header: 'Seri',
-                  className: 'tabular-nums text-right min-w-[80px]',
+                  className: 'tabular-nums text-right min-w-[58px]',
                   render: (v) => <span className="font-medium">{v}</span>,
                 },
                 {
                   key: 'cuval',
                   header: 'Çuval',
-                  className: 'tabular-nums text-right min-w-[80px]',
+                  className: 'tabular-nums text-right min-w-[58px]',
                 },
                 {
                   key: 'kismi',
                   header: 'Kısmi',
-                  className: 'tabular-nums text-right min-w-[80px] text-warning',
+                  className: 'tabular-nums text-right min-w-[58px] text-warning',
                   render: (v) => v > 0 ? <span className="font-medium">{v}</span> : '-',
                 },
                 {
                   key: 'eksik',
                   header: 'Eksik',
-                  className: 'tabular-nums text-right min-w-[80px]',
+                  className: 'tabular-nums text-right min-w-[58px]',
                   render: (v) => v > 0 ? <Badge variant="danger" size="sm">{v}</Badge> : '-',
                 },
                 {
                   key: 'depoSeri',
                   header: 'Depo Dağılımı',
-                  className: 'min-w-[200px]',
+                  className: 'min-w-[185px]',
                   render: (_, row) => (
                     <div className="flex flex-wrap gap-1">
                       {Object.entries(row.depoSeri || {}).map(([depoId, seri]) => (
@@ -237,7 +237,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             )}
           </div>
           {depoCards.length > 0 ? (
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-[290px_minmax(0,1fr)]">
               {depoCards.map((depo) => {
                 const idStr = String(depo.id);
                 const secili = seciliDepoId === idStr;
