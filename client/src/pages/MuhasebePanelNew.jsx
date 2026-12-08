@@ -11,72 +11,78 @@ function MuhasebePanelSayfa({ activeTab }) {
   const [filterTip, setFilterTip] = useState('tum');
   const [seciliDepo, setSeciliDepo] = useState('');
 
-  // Anlık depo + ürün + renk kırılımı (data.stok.depolar ve data.cuvallar üzerinden)
+  // Anlık depo + ürün + renk kırılımı (data.stok.depolar ve data.stok.groups üzerinden)
   const anlikStokListesi = useMemo(() => {
     const liste = [];
     const depolar = Array.isArray(data.stok?.depolar) ? data.stok.depolar : [];
+    const groups = Array.isArray(data.stok?.groups) ? data.stok.groups : [];
 
-    if (depolar.length > 0) {
+    if (depolar.length > 0 && groups.length > 0) {
       depolar.forEach((d) => {
-        const depoAd = d.ad || d.depo || 'Belirsiz Depo';
-        (d.groups || []).forEach((g) => {
-          const renkEntries = Object.entries(g.renkler || {});
-          if (renkEntries.length > 0) {
-            renkEntries.forEach(([renk, seriVal]) => {
-              const seri = Number(seriVal) || 0;
-              if (seri <= 0) return;
+        const idStr = String(d.id);
+        const depoAd = d.ad || d.depo || "Belirsiz Depo";
+
+        groups.forEach((g) => {
+          const grupDepoSeri = Number(g.depoSeri?.[idStr] || 0);
+          if (grupDepoSeri <= 0) return;
+
+          const renks = Array.isArray(g.renks) ? g.renks : [];
+          const renkDepoDetayli = renks.filter((r) => Number(r.depoSeri?.[idStr] || 0) > 0);
+
+          if (renkDepoDetayli.length > 0) {
+            renkDepoDetayli.forEach((r) => {
+              const rSeri = Number(r.depoSeri[idStr]) || 0;
               liste.push({
-                id: `${depoAd}__${g.kod}__${renk}`,
+                id: `${depoAd}__${g.kod}__${r.renk}`,
                 depo: depoAd,
-                kod: g.kod || '-',
-                urunAd: g.ad || '-',
-                renk,
-                toplamSeri: seri,
-                cuvalSayisi: Number(g.cuval) || 0,
-                kismiSeri: Number(g.kismi) || 0,
+                kod: g.kod || "-",
+                urunAd: g.ad || "-",
+                renk: r.renk || "-",
+                toplamSeri: rSeri,
+                cuvalSayisi: Number(r.cuval) || 0,
+                kismiSeri: Number(r.kismi) || 0,
               });
             });
-          } else if ((Number(g.seri) || 0) > 0) {
+          } else if (renks.length > 0) {
+            // Renk bazlı depoSeri yoksa grubun renk dağılımını ve toplam depo serisini göster
+            renks.forEach((r) => {
+              const rSeri = Number(r.seri) || 0;
+              if (rSeri <= 0) return;
+              liste.push({
+                id: `${depoAd}__${g.kod}__${r.renk}`,
+                depo: depoAd,
+                kod: g.kod || "-",
+                urunAd: g.ad || "-",
+                renk: r.renk || "-",
+                toplamSeri: depolar.length === 1 ? rSeri : Math.round((rSeri / (Number(g.seri) || 1)) * grupDepoSeri),
+                cuvalSayisi: Number(r.cuval) || 0,
+                kismiSeri: Number(r.kismi) || 0,
+              });
+            });
+          } else {
             liste.push({
               id: `${depoAd}__${g.kod}__genel`,
               depo: depoAd,
-              kod: g.kod || '-',
-              urunAd: g.ad || '-',
-              renk: '-',
-              toplamSeri: Number(g.seri) || 0,
+              kod: g.kod || "-",
+              urunAd: g.ad || "-",
+              renk: "-",
+              toplamSeri: grupDepoSeri,
               cuvalSayisi: Number(g.cuval) || 0,
               kismiSeri: Number(g.kismi) || 0,
             });
           }
         });
       });
-    } else {
-      const map = {};
-      (data.cuvallar || []).forEach((c) => {
-        if (c.durum && c.durum !== 'aktif') return;
-        const depoAd = c.depo_ad || c.depo || 'Belirsiz Depo';
-        const kod = c.kod || '-';
-        const urunAd = c.ad || c.urun_ad || '';
-        const renk = c.renk || '-';
-        const seri = Number(c.seri ?? c.kalan_seri ?? 0);
-        if (seri <= 0) return;
-        const key = `${depoAd}__${kod}__${renk}`;
-        if (!map[key]) {
-          map[key] = { id: key, depo: depoAd, kod, urunAd, renk, toplamSeri: 0, cuvalSayisi: 0, kismiSeri: 0 };
-        }
-        map[key].toplamSeri += seri;
-        map[key].cuvalSayisi += c.kismi ? 0 : 1;
-        map[key].kismiSeri += c.kismi ? seri : 0;
-      });
-      liste.push(...Object.values(map));
     }
 
-    return liste.sort((a, b) => {
-      if (a.depo !== b.depo) return a.depo.localeCompare(b.depo, 'tr');
-      if (a.kod !== b.kod) return a.kod.localeCompare(b.kod, 'tr');
-      return b.toplamSeri - a.toplamSeri;
-    });
-  }, [data.stok, data.cuvallar]);
+    return liste
+      .filter((x) => x.toplamSeri > 0)
+      .sort((a, b) => {
+        if (a.depo !== b.depo) return a.depo.localeCompare(b.depo, "tr");
+        if (a.kod !== b.kod) return a.kod.localeCompare(b.kod, "tr");
+        return b.toplamSeri - a.toplamSeri;
+      });
+  }, [data.stok]);
 
   const filtrelenmisStok = useMemo(() => {
     if (!seciliDepo) return anlikStokListesi;
