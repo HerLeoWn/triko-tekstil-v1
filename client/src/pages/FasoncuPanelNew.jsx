@@ -666,11 +666,11 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
                               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-all border ${
                                 !pasifMi
                                   ? "border-success/40 bg-success-soft text-success hover:bg-success hover:text-white"
-                                  : "border-border bg-surface-alt text-ink-muted hover:border-primary hover:text-primary"
+                                  : "border-amber-400/60 bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-slate-950"
                               }`}
                               title="Durumu Aktif / Pasif olarak değiştir"
                             >
-                              <span className={`h-2 w-2 rounded-full ${!pasifMi ? "bg-success" : "bg-ink-subtle"}`} />
+                              <span className={`h-2 w-2 rounded-full ${!pasifMi ? "bg-success" : "bg-amber-400"}`} />
                               {!pasifMi ? "Aktif" : "Pasif"}
                             </button>
                           </div>
