@@ -5,6 +5,7 @@ import { Badge, DepoBadge } from '../components/ui/Badge';
 import { Empty } from '../components/ui/Empty.jsx';
 import { swatch } from '../renk.js';
 import CuvalSlideOver from '../components/cuval/CuvalSlideOver.jsx';
+import DepoTransferModal from '../components/cuval/DepoTransferModal.jsx';
 
 function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -12,6 +13,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
   const [expandedDepo, setExpandedDepo] = useState(null);
   const [cuvalFormOpen, setCuvalFormOpen] = useState(false);
   const [editingCuval, setEditingCuval] = useState(null);
+  const [transferOpen, setTransferOpen] = useState(false);
 
   const handleNewCuval = useCallback(() => {
     setEditingCuval(null);
@@ -138,6 +140,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
         onSearchChange={setSearchQuery}
         actions={[
           { label: 'Yenile', onClick: trikoRefresh, variant: 'ghost', icon: 'refresh' },
+          { label: 'Depo Transfer', onClick: () => setTransferOpen(true), variant: 'secondary', icon: 'truck' },
           { label: 'Yeni Çuval', onClick: handleNewCuval, variant: 'primary', icon: 'plus', shortcut: 'N C' },
         ]}
       />
@@ -273,6 +276,22 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
         ) : (
           <Empty text="Depo verisi bulunamadı" className="py-16" />
         )}
+
+        <DepoTransferModal
+          isOpen={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          depolar={data.stok?.depolar || []}
+          cuvallar={data.cuvallar || []}
+          onTransfer={async (payload) => {
+            try {
+              await run('transferDepo', payload);
+              if (window.trikoToast) window.trikoToast('Depolar arası transfer tamamlandı');
+            } catch (e) {
+              if (window.trikoToast) window.trikoToast(e.message, 'Uyarı');
+              else alert(e.message);
+            }
+          }}
+        />
 
         <CuvalSlideOver
           isOpen={cuvalFormOpen}

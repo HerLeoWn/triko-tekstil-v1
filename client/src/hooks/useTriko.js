@@ -128,6 +128,10 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
             await api.del(`/api/urun/${enc(payload.kod)}`);
             break;
 
+          case 'transferDepo':
+            await api.post('/api/cuvallar/transfer', payload);
+            break;
+
           case 'ekleGiden':
             await api.post('/api/giden', payload);
             break;
