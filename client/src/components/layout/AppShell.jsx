@@ -34,7 +34,7 @@ export default function AppShell({
   }, [onMobileMenuToggle]);
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface overflow-x-hidden">
       <Navbar
         kullanici={kullanici}
         onCikis={onCikis}
@@ -55,7 +55,7 @@ export default function AppShell({
         role="main"
         tabIndex={-1}
       >
-        <div className="p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
+        <div className="min-w-0 max-w-full overflow-x-hidden p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
           {children}
         </div>
       </main>

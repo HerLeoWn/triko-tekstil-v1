@@ -113,7 +113,7 @@ function MuhasebePanelSayfa({ activeTab }) {
   }, [filteredHareketler]);
 
   return (
-    <div className="min-h-screen bg-bg pb-10">
+    <div className="min-h-screen bg-bg pb-10 w-full max-w-full overflow-x-hidden">
       <PageHeader
         title={activeTab === 'ozet' ? 'Muhasebe — Depo Özeti' : 'Muhasebe Paneli'}
         subtitle="Stok özeti, sevkiyatlar ve işlem hareketleri"
@@ -131,7 +131,7 @@ function MuhasebePanelSayfa({ activeTab }) {
         onTabChange={setFilterTip}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl w-full overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
         <StatCards cards={tipCards} columns={4} className="mb-6" />
 
         {activeTab === 'ozet' && data.ozet?.depolar && (
