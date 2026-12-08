@@ -5,7 +5,7 @@ const bosSatir = () => ({
   id: Math.random().toString(36).slice(2, 9),
   kod: '',
   mod: 'cuval',
-  secim: '', // cuval modunda kompozisyon imzasi, seri modunda renk adi
+  secim: '',
   miktar: '1',
 });
 
@@ -23,7 +23,6 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
     }
   }, [isOpen, depolar]);
 
-  // Kaynak depodaki çuvalları ürün ve çuval kompozisyonuna (karma/tek renk) göre analiz et
   const kaynakStok = useMemo(() => {
     const urunMap = {};
     cuvallar
@@ -36,8 +35,8 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
             ad: c.ad,
             seri: 0,
             cuval: 0,
-            kompozisyonlar: {}, // "Bordo 3 + Vanilya 3": { imza, cuval, seri }
-            renkler: {}, // "Bordo": { renk, seri }
+            kompozisyonlar: {},
+            renkler: {},
           };
         }
         const u = urunMap[key];
@@ -110,37 +109,37 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6 backdrop-blur-xs">
+      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl">
         {/* Başlık */}
-        <div className="flex items-center justify-between border-b border-border px-5 py-4 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary shrink-0">
               <ArrowRightLeft className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-semibold text-ink">Depolar Arası Çoklu Transfer</h2>
-              <p className="text-xs text-ink-muted">Birden fazla model ve karma renkli çuvalı tek seferde aktarın</p>
+              <p className="text-xs text-ink-muted mt-0.5">Birden fazla model ve karma renkli çuvalı tek seferde aktarın</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink">
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-ink-muted hover:bg-surface-alt hover:text-ink transition-colors">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-5 overflow-y-auto space-y-4">
+          <div className="p-6 overflow-y-auto space-y-5">
             {/* Kaynak ve Hedef Depo */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-bg border border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-bg border border-border">
               <div>
-                <label className="block text-xs font-medium text-ink-muted mb-1">Çıkış Deposu (Kaynak)</label>
+                <label className="block text-xs font-medium text-ink-muted mb-1.5">Çıkış Deposu (Kaynak)</label>
                 <select
                   value={kaynakDepoId}
                   onChange={(e) => {
                     setKaynakDepoId(e.target.value);
                     setSatirlar([bosSatir()]);
                   }}
-                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-ink"
+                  className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                   required
                 >
                   {depolar.map((d) => (
@@ -150,11 +149,11 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-ink-muted mb-1">Varış Deposu (Hedef)</label>
+                <label className="block text-xs font-medium text-ink-muted mb-1.5">Varış Deposu (Hedef)</label>
                 <select
                   value={hedefDepoId}
                   onChange={(e) => setHedefDepoId(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-ink"
+                  className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                   required
                 >
                   {depolar.filter((d) => String(d.id) !== String(kaynakDepoId)).map((d) => (
@@ -165,18 +164,18 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
             </div>
 
             {/* Transfer Kalemleri Listesi */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
                   Gönderilecek Modeller / Çuvallar ({satirlar.length} kalem)
                 </span>
                 <button
                   type="button"
                   onClick={satirEkle}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary-soft px-3.5 py-2 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Model / Satır Ekle
+                  <Plus className="h-4 w-4" />
+                  Model Ekle
                 </button>
               </div>
 
@@ -186,68 +185,69 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
                 const renkList = urun ? Object.values(urun.renkler) : [];
 
                 return (
-                  <div key={satir.id} className="rounded-xl border border-border bg-bg/70 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                  <div key={satir.id} className="rounded-xl border border-border bg-bg/60 p-4 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/60">
                       <span className="text-xs font-semibold text-primary">#{idx + 1}. Kalem</span>
                       {satirlar.length > 1 && (
                         <button
                           type="button"
                           onClick={() => satirSil(satir.id)}
-                          className="inline-flex items-center gap-1 text-xs text-danger hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-danger hover:underline"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Kaldır
+                          Kalemi Kaldır
                         </button>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                      {/* Ürün Kodu */}
-                      <div className="sm:col-span-5">
-                        <label className="block text-[11px] font-medium text-ink-muted mb-1">Ürün Kodu</label>
+                    {/* 1. Satır: Ürün Kodu + Transfer Şekli */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-medium text-ink-muted mb-1.5">Ürün Kodu</label>
                         <select
                           value={satir.kod}
                           onChange={(e) => guncelleSatir(satir.id, { kod: e.target.value, secim: '' })}
-                          className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-ink"
+                          className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                           required
                         >
                           <option value="">Model seçin...</option>
                           {kaynakStok.map((u) => (
                             <option key={u.kod} value={u.kod}>
-                              {u.kod} ({u.cuval} çuval · {u.seri} seri)
+                              {u.kod} — {u.cuval} çuval ({u.seri} seri)
                             </option>
                           ))}
                         </select>
                       </div>
 
-                      {/* Transfer Şekli */}
-                      <div className="sm:col-span-3">
-                        <label className="block text-[11px] font-medium text-ink-muted mb-1">Şekli</label>
+                      <div>
+                        <label className="block text-xs font-medium text-ink-muted mb-1.5">Transfer Şekli</label>
                         <select
                           value={satir.mod}
                           onChange={(e) => guncelleSatir(satir.id, { mod: e.target.value, secim: '' })}
-                          className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-ink"
+                          className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                         >
-                          <option value="cuval">Çuval (Tam/Karma)</option>
-                          <option value="seri">Seri Böl</option>
+                          <option value="cuval">Çuval Aktar (Tam veya Karma)</option>
+                          <option value="seri">Seri Bölerek Aktar</option>
                         </select>
                       </div>
+                    </div>
 
-                      {/* Çuval İçeriği (Karma dahil) veya Renk */}
-                      <div className="sm:col-span-4">
-                        <label className="block text-[11px] font-medium text-ink-muted mb-1">
-                          {satir.mod === 'cuval' ? 'Çuval İçeriği / Renk' : 'Bölünecek Renk'}
+                    {/* 2. Satır: Çuval İçeriği / Renk (geniş) + Miktar */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                      <div className="sm:col-span-8">
+                        <label className="block text-xs font-medium text-ink-muted mb-1.5">
+                          {satir.mod === 'cuval' ? 'Çuval İçeriği / Renk Dağılımı' : 'Bölünecek Renk'}
                         </label>
                         {satir.mod === 'cuval' ? (
                           <select
                             value={satir.secim}
                             onChange={(e) => guncelleSatir(satir.id, { secim: e.target.value })}
-                            className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-ink"
+                            className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                           >
-                            <option value="">Tümü / Sıradan ({urun ? urun.cuval : 0} çuval)</option>
+                            <option value="">Tüm Çuvallar ({urun ? urun.cuval : 0} çuval)</option>
                             {kompList.map((k) => (
                               <option key={k.imza} value={k.imza}>
-                                {k.karma ? '[Karma] ' : ''}{k.imza} ({k.cuval} çuval)
+                                {k.karma ? '[Karma] ' : ''}{k.imza} — {k.cuval} çuval ({k.seri} seri)
                               </option>
                             ))}
                           </select>
@@ -255,33 +255,32 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
                           <select
                             value={satir.secim}
                             onChange={(e) => guncelleSatir(satir.id, { secim: e.target.value })}
-                            className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-ink"
+                            className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
                             required
                           >
                             <option value="">Renk seçin...</option>
                             {renkList.map((r) => (
                               <option key={r.renk} value={r.renk}>
-                                {r.renk} ({r.seri} seri)
+                                {r.renk} (Mevcut: {r.seri} seri)
                               </option>
                             ))}
                           </select>
                         )}
                       </div>
-                    </div>
 
-                    {/* Miktar */}
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <span className="text-xs text-ink-muted">
-                        Aktarılacak {satir.mod === 'cuval' ? 'Çuval Adedi' : 'Seri Sayısı'}:
-                      </span>
-                      <input
-                        type="number"
-                        min="1"
-                        value={satir.miktar}
-                        onChange={(e) => guncelleSatir(satir.id, { miktar: e.target.value })}
-                        className="w-28 rounded-lg border border-border bg-surface px-3 py-1.5 text-right text-sm font-semibold text-ink tabular-nums"
-                        required
-                      />
+                      <div className="sm:col-span-4">
+                        <label className="block text-xs font-medium text-ink-muted mb-1.5">
+                          {satir.mod === 'cuval' ? 'Çuval Adedi' : 'Seri Sayısı'}
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={satir.miktar}
+                          onChange={(e) => guncelleSatir(satir.id, { miktar: e.target.value })}
+                          className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-right text-sm font-semibold text-ink tabular-nums"
+                          required
+                        />
+                      </div>
                     </div>
                   </div>
                 );
@@ -290,25 +289,15 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
           </div>
 
           {/* Alt Butonlar */}
-          <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-4 shrink-0 bg-surface">
+          <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4 shrink-0 bg-surface">
+            <button type="button" onClick={onClose} className="btn-ghost btn-sm px-4">Vazgeç</button>
             <button
-              type="button"
-              onClick={satirEkle}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              type="submit"
+              disabled={yukleniyor || gecerliKalemler.length === 0 || depolar.length < 2}
+              className="btn-primary btn-sm px-5"
             >
-              <Plus className="h-4 w-4" />
-              Yeni Model Ekle
+              {yukleniyor ? 'Aktarılıyor...' : `Transferi Tamamla (${gecerliKalemler.length} Kalem)`}
             </button>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={onClose} className="btn-ghost btn-sm">Vazgeç</button>
-              <button
-                type="submit"
-                disabled={yukleniyor || gecerliKalemler.length === 0 || depolar.length < 2}
-                className="btn-primary btn-sm px-4"
-              >
-                {yukleniyor ? 'Aktarılıyor...' : `Transferi Tamamla (${gecerliKalemler.length} Kalem)`}
-              </button>
-            </div>
           </div>
         </form>
       </div>
