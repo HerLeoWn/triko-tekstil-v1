@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, MessageSquare, PieChart, MapPin, List } from 'lucide-react';
+import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, MessageSquare, PieChart, MapPin, List, Download, Upload } from 'lucide-react';
 
 // Icon map: maps string names from App.jsx getRoleTabs to lucide-react components
 const ICON_MAP = {
@@ -57,6 +57,7 @@ export default function Navbar({
 }) {
   const [darkMode, setDarkMode] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const yedekInputRef = useRef(null);
   const navbarRef = useRef(null);
 
   // Dark mode - read from localStorage
@@ -188,6 +189,58 @@ export default function Navbar({
               </span>
             )}
           </button>
+
+          {/* Yedek İndir / Yedekten Yükle (Sadece Yönetici) */}
+          {kullanici?.rol === 'yonetici' && (
+            <>
+              <a
+                href="/api/yedek/indir"
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink transition-all duration-fast focus-ring ${collapsed ? 'justify-center' : 'justify-start'}`}
+                title="Tüm veritabanı yedeğini bilgisayara indir"
+              >
+                <Download className="h-5 w-5 shrink-0 text-success" />
+                {!collapsed && <span className="truncate">Yedek İndir</span>}
+              </a>
+
+              <button
+                type="button"
+                onClick={() => yedekInputRef.current?.click()}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink transition-all duration-fast focus-ring ${collapsed ? 'justify-center' : 'justify-start'}`}
+                title="İndirilen yedek dosyasından eksiksiz geri yükle"
+              >
+                <Upload className="h-5 w-5 shrink-0 text-primary" />
+                {!collapsed && <span className="truncate">Yedekten Yükle</span>}
+              </button>
+
+              <input
+                ref={yedekInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    const text = await file.text();
+                    const json = JSON.parse(text);
+                    const res = await fetch("/api/yedek/yukle-dosya", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(json),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || "Yedek yüklenemedi");
+                    if (window.trikoToast) window.trikoToast(`Yedek yüklendi (${data.cuvalSayisi} çuval)`);
+                    setTimeout(() => window.location.reload(), 600);
+                  } catch (err) {
+                    if (window.trikoToast) window.trikoToast(err.message, "Uyarı");
+                    else alert(err.message);
+                  }
+                }}
+              />
+            </>
+          )}
 
           {/* Dark mode toggle */}
           <button

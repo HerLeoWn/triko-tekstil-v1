@@ -237,7 +237,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             )}
           </div>
           {depoCards.length > 0 ? (
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-[290px_minmax(0,1fr)]">
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
               {depoCards.map((depo) => {
                 const idStr = String(depo.id);
                 const secili = seciliDepoId === idStr;
