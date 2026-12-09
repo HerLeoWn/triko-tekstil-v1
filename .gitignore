@@ -9,3 +9,4 @@ yedekler/
 **/yedekler/
 *.db
 *.db-*
+release/
