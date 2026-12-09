@@ -93,7 +93,16 @@ const arayuzKlasoru = process.pkg
   : path.join(here, '..', '..', 'client', 'dist');
 
 if (fs.existsSync(arayuzKlasoru)) {
-  app.use(express.static(arayuzKlasoru));
+  app.use(express.static(arayuzKlasoru, {
+    maxAge: "7d",
+    setHeaders(res, filePath) {
+      if (filePath.endsWith("index.html")) {
+        res.setHeader("Cache-Control", "no-cache");
+      } else if (filePath.includes("assets")) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    }
+  }));
   // Bilinmeyen sayfa adresleri index.html'e gider (React yönlendirmesi için)
   app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();

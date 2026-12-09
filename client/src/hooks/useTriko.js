@@ -10,7 +10,7 @@ const BOS_VERI = {
   fasoncu_bildirimler: [], fasoncu_rotalar: [], depo_konum: null, ozet: null,
 };
 
-const ARALIK = 5000;
+const ARALIK = 15000;
 
 export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q = '', cuvalDurum = '', esik = 5, gun = 7 } = {}) {
   const [data, setData] = useState(BOS_VERI);
@@ -52,7 +52,7 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
         api.get(`/api/giden?q=${enc(q)}`).catch(() => []),
         api.get(`/api/biten?q=${enc(q)}`).catch(() => []),
         api.get('/api/hareketler').catch(() => []),
-        isAdmin ? api.get('/api/yedek').catch(() => []) : Promise.resolve([]),
+        (isAdmin && manuel !== "auto") ? api.get('/api/yedek').catch(() => []) : Promise.resolve(null),
         api.get('/api/geri-al').catch(() => null),
         api.get(`/api/uyari?esik=${esik}&gun=${gun}`).catch(() => null),
         isAdmin ? api.get('/api/kullanicilar').catch(() => []) : Promise.resolve([]),
@@ -64,13 +64,13 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
         muhasebe ? api.get('/api/ozet').catch(() => null) : Promise.resolve(null),
       ]);
 
-      setData({
+      setData((prev) => ({
         stok,
         cuvallar: Array.isArray(cuvallar) ? cuvallar : [],
         giden: Array.isArray(giden) ? giden : [],
         biten: Array.isArray(biten) ? biten : [],
         hareket: Array.isArray(hareket) ? hareket : [],
-        yedekler: Array.isArray(yedekler) ? yedekler : [],
+        yedekler: Array.isArray(yedekler) ? yedekler : undefined,
         geriAl,
         uyari,
         kullanicilar: Array.isArray(kullanicilar) ? kullanicilar : [],
@@ -83,7 +83,8 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
         fasoncu_rotalar: [],
         depo_konum: null,
         ozet,
-      });
+        yedekler: Array.isArray(yedekler) ? yedekler : prev.yedekler,
+      }));
       setCanli(true);
       if (manuel === true || (manuel && typeof manuel === "object")) {
         window.trikoToast?.("Tüm tablo ve stok verileri tazelendi.", "Veriler Güncellendi");
@@ -98,7 +99,7 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
 
   useEffect(() => {
     refresh();
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, ARALIK);
+    const t = setInterval(() => { if (!document.hidden) refresh("auto"); }, ARALIK);
     const gorunur = () => { if (!document.hidden) refresh(); };
     document.addEventListener('visibilitychange', gorunur);
     return () => {
