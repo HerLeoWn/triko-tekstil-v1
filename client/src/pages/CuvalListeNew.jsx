@@ -256,7 +256,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                                       <span
                                         key={renk}
                                         className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium"
-                                        style={{ background: sw.bg, color: sw.fg }}
+                                        style={{ background: sw.grad, color: sw.fg }}
                                       >
                                         <span>{renk} <b>{seri}</b></span>
                                         <button

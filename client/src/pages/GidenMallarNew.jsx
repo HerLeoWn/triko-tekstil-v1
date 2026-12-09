@@ -207,7 +207,7 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                   render: (v) => v && v !== '-' ? (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
-                      style={{ background: swatch(v).bg, color: swatch(v).fg }}
+                      style={{ background: swatch(v).grad, color: swatch(v).fg }}
                     >
                       {v}
                     </span>

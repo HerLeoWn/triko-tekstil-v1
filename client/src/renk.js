@@ -32,10 +32,40 @@ const tekRenk = (key) => PALET[key] ?? `hsl(${hashHue(key)} 45% 84%)`;
 
 // "antrasit - buz mavi", "kahve/vanilya", "ekru+bordo" gibi girişleri renk parçalarına böler
 export function renkParcalari(renk = '') {
-  return String(renk)
-    .split(/\s*[-/+,&]\s*/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const ham = String(renk).trim();
+  if (!ham) return [];
+
+  // 1) Ayirici isaret varsa (-, /, +, &) dogrudan bol
+  if (/[-/+,&]/.test(ham)) {
+    return ham.split(/\s*[-/+,&]\s*/).map((s) => s.trim()).filter(Boolean);
+  }
+
+  // 2) Ayirici yoksa ("antrasit bebe mavi" gibi) bilinen palet anahtarlarindan eslestir
+  const kucuk = ham.toLocaleLowerCase("tr-TR");
+  if (PALET[kucuk]) return [ham];
+
+  const anahtarlar = Object.keys(PALET).sort((a, b) => b.length - a.length);
+  const bulunanlar = [];
+  let kalan = kucuk;
+
+  while (kalan.length > 0) {
+    kalan = kalan.trim();
+    const eslesen = anahtarlar.find((k) => kalan === k || kalan.startsWith(k + " "));
+    if (eslesen) {
+      bulunanlar.push(eslesen);
+      kalan = kalan.slice(eslesen.length).trim();
+    } else {
+      const bosluk = kalan.indexOf(" ");
+      if (bosluk === -1) {
+        bulunanlar.push(kalan);
+        break;
+      }
+      bulunanlar.push(kalan.slice(0, bosluk));
+      kalan = kalan.slice(bosluk + 1).trim();
+    }
+  }
+
+  return bulunanlar.length > 1 ? bulunanlar : [ham];
 }
 
 // Koyu zeminde beyaz, açık zeminde koyu yazı (birden fazla renkte ortalama parlaklığa göre)

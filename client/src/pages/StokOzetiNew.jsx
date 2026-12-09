@@ -402,7 +402,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
                                         <span
                                           key={r.renk}
                                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
-                                          style={{ background: sw.bg, color: sw.fg }}
+                                          style={{ background: sw.grad, color: sw.fg }}
                                         >
                                           {r.renk} <b>{r.depoSeri[depoId]}</b>
                                         </span>

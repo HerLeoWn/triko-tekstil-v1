@@ -106,7 +106,7 @@ function BitenlerSayfa({ kullanici, onCikis, refresh }) {
                           <td className="py-3 px-4">
                             <span
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
-                              style={{ background: swatch(b.renk).bg, color: swatch(b.renk).fg }}
+                              style={{ background: swatch(b.renk).grad, color: swatch(b.renk).fg }}
                             >
                               {b.renk}
                             </span>

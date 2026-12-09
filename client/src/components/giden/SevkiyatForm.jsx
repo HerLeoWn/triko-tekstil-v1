@@ -504,7 +504,7 @@ export default function SevkiyatForm({
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-opacity ${
                                 zatenEkli ? 'opacity-50' : 'hover:opacity-90'
                               }`}
-                              style={{ background: sw.bg, color: sw.fg }}
+                              style={{ background: sw.grad, color: sw.fg }}
                             >
                               <span>+ {r.renk}</span>
                               <b className="tabular-nums">({r.mevcutSeri})</b>
@@ -638,7 +638,7 @@ export default function SevkiyatForm({
                               <span
                                 className="inline-flex items-center px-2 py-0.5 rounded font-medium"
                                 style={{
-                                  background: swatch(satir.renk).bg,
+                                  background: swatch(satir.renk).grad,
                                   color: swatch(satir.renk).fg,
                                 }}
                               >

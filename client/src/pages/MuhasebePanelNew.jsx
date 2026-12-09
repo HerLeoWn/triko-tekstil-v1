@@ -437,7 +437,7 @@ function MuhasebePanelSayfa({ activeTab }) {
                                     <span className="text-ink-subtle select-none">└</span>
                                     <span
                                       className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium"
-                                      style={{ background: sw.bg, color: sw.fg }}
+                                      style={{ background: sw.grad, color: sw.fg }}
                                     >
                                       {r.renk}
                                     </span>
@@ -500,7 +500,7 @@ function MuhasebePanelSayfa({ activeTab }) {
                   className: 'min-w-[90px]',
                   render: (v) => v && v !== '-' ? (
                     <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
-                          style={{ background: swatch(v).bg, color: swatch(v).fg }}>
+                          style={{ background: swatch(v).grad, color: swatch(v).fg }}>
                       {v}
                     </span>
                   ) : '-',
