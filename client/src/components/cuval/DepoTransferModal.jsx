@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { ArrowRightLeft, X, Plus, Trash2 } from 'lucide-react';
 
 const bosSatir = () => ({
@@ -14,9 +14,15 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
   const [hedefDepoId, setHedefDepoId] = useState('');
   const [satirlar, setSatirlar] = useState([bosSatir()]);
   const [yukleniyor, setYukleniyor] = useState(false);
+  const acildiRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen && depolar.length >= 2) {
+    if (!isOpen) {
+      acildiRef.current = false;
+      return;
+    }
+    if (!acildiRef.current && depolar.length >= 2) {
+      acildiRef.current = true;
       setKaynakDepoId(String(depolar[0].id));
       setHedefDepoId(String(depolar[1].id));
       setSatirlar([bosSatir()]);
