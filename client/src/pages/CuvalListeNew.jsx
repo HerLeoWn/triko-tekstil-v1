@@ -11,6 +11,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
   const [searchQuery, setSearchQuery] = useState('');
   const { data, canli, refresh: trikoRefresh, run } = useTriko({ yonetici: true, q: searchQuery });
   const [expandedDepo, setExpandedDepo] = useState(null);
+  const [expandedGrup, setExpandedGrup] = useState(null);
   const [cuvalFormOpen, setCuvalFormOpen] = useState(false);
   const [editingCuval, setEditingCuval] = useState(null);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -186,7 +187,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
 
                 <div
                   id={`depo-${depo.id}-content`}
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${expandedDepo === depo.id ? 'max-h-[1200px] opacity-100' : 'max-h-0 opacity-0'}`}
+                  className={`overflow-hidden transition-all duration-300 ease-in-out ${expandedDepo === depo.id ? 'max-h-none opacity-100' : 'max-h-0 opacity-0'}`}
                 >
                   <div className="border-t border-border p-4">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
@@ -219,11 +220,26 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                             <th className="pb-3 px-2 text-right min-w-[80px] text-warning">Kısmi</th>
                             <th className="pb-3 px-2 text-right min-w-[80px]">Eksik</th>
                             <th className="pb-3 px-2 min-w-[200px]">Renkler</th>
+                            <th className="pb-3 px-2 text-right min-w-[110px]">İşlem</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/50">
-                          {depo.groups.map((g) => (
-                            <tr key={g.kod} className="hover:bg-surface/50 transition-colors">
+                          {depo.groups.map((g) => {
+                            const grupKey = `${depo.id}-${g.kod.toLowerCase()}`;
+                            const acikMi = expandedGrup === grupKey;
+                            const grupCuvallar = acikMi
+                              ? (data.cuvallar || []).filter(
+                                  (c) => String(c.depoId) === String(depo.id) && c.kod.toLowerCase() === g.kod.toLowerCase()
+                                )
+                              : [];
+
+                            return (
+                              <>
+                                <tr
+                                  key={g.kod}
+                                  onClick={() => setExpandedGrup(acikMi ? null : grupKey)}
+                                  className="hover:bg-surface/50 transition-colors cursor-pointer"
+                                >
                               <td className="py-3 px-2 font-semibold text-ink">{g.kod}</td>
                               <td className="py-3 px-2 text-ink">{g.ad}</td>
                               <td className="py-3 px-2 text-right tabular-nums font-medium text-ink">{g.seri}</td>
@@ -260,8 +276,105 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                                   })}
                                 </div>
                               </td>
+                              <td className="py-3 px-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedGrup(acikMi ? null : grupKey);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:border-primary hover:text-primary transition-colors"
+                                >
+                                  <span>{acikMi ? 'Kapat' : 'Düzenle'}</span>
+                                </button>
+                              </td>
                             </tr>
-                          ))}
+
+                            {acikMi && (
+                              <tr key={`${g.kod}-detay`} className="bg-surface/40">
+                                <td colSpan={8} className="p-3 sm:p-4">
+                                  <div className="rounded-xl border border-border bg-bg p-3 space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
+                                      <span className="text-xs font-semibold text-ink">
+                                        {g.kod} — Tekil Çuvallar ({grupCuvallar.length} adet)
+                                      </span>
+                                      <span className="text-[11px] text-ink-muted">
+                                        Düzenlemek istediğiniz çuvalın yanındaki Düzenle butonuna tıklayın
+                                      </span>
+                                    </div>
+
+                                    {grupCuvallar.length > 0 ? (
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        {grupCuvallar.map((c, idx) => {
+                                          const parcaMetin = (c.parcalar && c.parcalar.length)
+                                            ? c.parcalar.map((p) => `${p.renk} ${p.seri}`).join(' + ')
+                                            : `${c.renk} ${c.seri}`;
+                                          return (
+                                            <div
+                                              key={c.id}
+                                              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+                                            >
+                                              <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                  <span className="font-semibold text-ink">#{idx + 1}</span>
+                                                  <span className="font-medium text-ink truncate">{parcaMetin}</span>
+                                                  {c.kismi && (
+                                                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                                                      Kısmi
+                                                    </span>
+                                                  )}
+                                                  {c.eksik > 0 && (
+                                                    <span className="rounded bg-danger/15 px-1.5 py-0.5 text-[10px] font-medium text-danger">
+                                                      {c.eksik} eksik
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="text-[11px] text-ink-muted mt-0.5">
+                                                  {c.seri} / {c.cuvalIci} seri · {c.durum === 'kapali' ? 'Kapalı' : 'Açık'}
+                                                </div>
+                                              </div>
+
+                                              <div className="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setEditingCuval(c);
+                                                    setCuvalFormOpen(true);
+                                                  }}
+                                                  className="rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+                                                >
+                                                  Düzenle
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={async () => {
+                                                    if (!window.confirm(`#${idx + 1} numaralı (${parcaMetin}) çuval silinsin mi?`)) return;
+                                                    try {
+                                                      await run('silCuval', { id: c.id });
+                                                      if (window.trikoToast) window.trikoToast('Çuval silindi');
+                                                    } catch (err) {
+                                                      alert(err.message);
+                                                    }
+                                                  }}
+                                                  className="rounded-lg border border-border px-2 py-1.5 text-xs text-danger hover:bg-danger/10 transition-colors"
+                                                >
+                                                  Sil
+                                                </button>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    ) : (
+                                      <p className="text-xs text-ink-muted py-2">Bu gruba ait çuval bulunamadı.</p>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </>
+                          );
+                          })}
                         </tbody>
                       </table>
                       {depo.groups.length === 0 && (
