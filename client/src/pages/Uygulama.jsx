@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CuvalForm, GidenForm, GidenEditForm } from '../Forms.jsx';
-import { RaporModal, OzetModal } from '../Faz3.jsx';
-import { MobilAlt } from '../Faz4.jsx';
-import { UrunDuzenleForm } from '../Faz5.jsx';
+import { CuvalForm } from '../components/cuval/CuvalForm.jsx';
+import { GidenForm } from '../components/giden/GidenForm.jsx';
+import { GidenEditForm } from '../components/giden/GidenEditForm.jsx';
+import { RaporModal } from '../components/rapor/RaporModal.jsx';
+import { OzetModal } from '../components/rapor/OzetModal.jsx';
+import { MobilAlt } from '../components/layout/MobilAlt.jsx';
+import { UrunDuzenleForm } from '../components/urun/UrunDuzenleForm.jsx';
 import { YetkiContext } from '../Confirm.jsx';
 import { useTriko } from '../hooks/useTriko.js';
 import { useIslemler } from '../hooks/useIslemler.js';

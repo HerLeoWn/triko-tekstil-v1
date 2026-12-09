@@ -1,6 +1,6 @@
 import { useState } from 'react';
-// Modal ve Field, Forms.jsx içinde tanımlı (eksik import bu dosyada düzeltildi)
-import { Modal, Field } from '../../Forms.jsx';
+import { Modal } from '../ui/Modal.jsx';
+import { Field } from '../ui/Field.jsx';
 
 // Toplu düzeltme: kaç çuvalın değişeceğini ve yeni içeriği girersiniz
 export function TopluDuzeltForm({ grup, depolar, onClose, onSave }) {

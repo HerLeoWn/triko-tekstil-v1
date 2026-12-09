@@ -1,7 +1,7 @@
 import { StokOzeti, CuvalListe, GidenListe, BitenListe } from '../Pages.jsx';
-import { UyariListe } from '../Faz3.jsx';
-import { KullaniciPanel } from '../Faz4.jsx';
-import { DepoPanel } from '../Faz5.jsx';
+import { UyariListe } from '../components/rapor/UyariListe.jsx';
+import { KullaniciPanel } from '../components/yonetim/KullaniciPanel.jsx';
+import { DepoPanel } from '../components/yonetim/DepoPanel.jsx';
 
 // Seçili sekmenin içeriğini gösterir
 export default function SekmeIcerik({

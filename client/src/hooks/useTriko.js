@@ -88,8 +88,11 @@ export function useTriko({ yonetici = true, fasoncu = false, muhasebe = false, q
       if (manuel === true || (manuel && typeof manuel === "object")) {
         window.trikoToast?.("Tüm tablo ve stok verileri tazelendi.", "Veriler Güncellendi");
       }
-    } catch {
+    } catch (err) {
       setCanli(false);
+      if (manuel === true || (manuel && typeof manuel === "object")) {
+        window.trikoToast?.(err?.message || "Sunucuya bağlanılamadı, tekrar deneniyor.", "Bağlantı Sorunu");
+      }
     }
   }, [q, cuvalDurum, esik, gun, yonetici, fasoncu, muhasebe]);
 
