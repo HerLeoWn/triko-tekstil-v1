@@ -1,12 +1,12 @@
 {
   "name": "Triko Çuval Takibi",
-  "short_name": "Triko",
+  "short_name": "Triko Takip",
   "description": "BA Tekstil çuval ve giden mal takibi",
   "lang": "tr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f7f6f2",
   "theme_color": "#3d7a4f",
   "icons": [

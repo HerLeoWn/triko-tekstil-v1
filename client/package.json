@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:win": "electron-builder build --win portable --config.portable.artifactName=\"TrikoTakip.exe\"",
+    "build:apk": "npx cap add android && npx cap sync && npx cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
