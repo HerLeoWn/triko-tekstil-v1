@@ -213,14 +213,14 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                       <table className="w-full text-sm" role="table">
                         <thead>
                           <tr className="border-b border-border text-left text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-                            <th className="pb-3 px-2 min-w-[120px]">Kod</th>
-                            <th className="pb-3 px-2 min-w-[200px]">Ürün Adı</th>
-                            <th className="pb-3 px-2 text-right min-w-[80px]">Seri</th>
-                            <th className="pb-3 px-2 text-right min-w-[80px]">Çuval</th>
-                            <th className="pb-3 px-2 text-right min-w-[80px] text-warning">Kısmi</th>
-                            <th className="pb-3 px-2 text-right min-w-[80px]">Eksik</th>
-                            <th className="pb-3 px-2 min-w-[200px]">Renkler</th>
-                            <th className="pb-3 px-2 text-right min-w-[110px]">İşlem</th>
+                            <th className="pb-2.5 px-1.5 w-16">Kod</th>
+                            <th className="pb-2.5 px-1.5">Ürün Adı</th>
+                            <th className="pb-2.5 px-1.5 text-right w-14">Seri</th>
+                            <th className="pb-2.5 px-1.5 text-right w-14">Çuval</th>
+                            <th className="pb-2.5 px-1.5 text-right w-14 text-warning">Kısmi</th>
+                            <th className="pb-2.5 px-1.5 text-right w-14">Eksik</th>
+                            <th className="pb-2.5 px-1.5">Renkler</th>
+                            <th className="pb-2.5 px-1.5 text-right w-24">İşlem</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/50">
@@ -240,15 +240,15 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                                   onClick={() => setExpandedGrup(acikMi ? null : grupKey)}
                                   className="hover:bg-surface/50 transition-colors cursor-pointer"
                                 >
-                              <td className="py-3 px-2 font-semibold text-ink">{g.kod}</td>
-                              <td className="py-3 px-2 text-ink">{g.ad}</td>
-                              <td className="py-3 px-2 text-right tabular-nums font-medium text-ink">{g.seri}</td>
-                              <td className="py-3 px-2 text-right tabular-nums text-ink">{g.cuval}</td>
-                              <td className="py-3 px-2 text-right tabular-nums text-warning font-medium">{g.kismi > 0 ? g.kismi : '-'}</td>
-                              <td className="py-3 px-2 text-right tabular-nums">
+                              <td className="py-2.5 px-1.5 font-semibold text-ink whitespace-nowrap">{g.kod}</td>
+                              <td className="py-2.5 px-1.5 text-ink max-w-[170px] truncate" title={g.ad}>{g.ad}</td>
+                              <td className="py-2.5 px-1.5 text-right tabular-nums font-medium text-ink whitespace-nowrap">{g.seri}</td>
+                              <td className="py-2.5 px-1.5 text-right tabular-nums text-ink whitespace-nowrap">{g.cuval}</td>
+                              <td className="py-2.5 px-1.5 text-right tabular-nums text-warning font-medium whitespace-nowrap">{g.kismi > 0 ? g.kismi : '-'}</td>
+                              <td className="py-2.5 px-1.5 text-right tabular-nums whitespace-nowrap">
                                 {g.eksik > 0 ? <Badge variant="danger" size="sm">{g.eksik}</Badge> : '-'}
                               </td>
-                              <td className="py-3 px-2">
+                              <td className="py-2.5 px-1.5">
                                 <div className="flex flex-wrap gap-1">
                                   {Object.entries(g.renkler || {}).map(([renk, seri]) => {
                                     const sw = swatch(renk);
@@ -276,7 +276,7 @@ function CuvalListeSayfa({ kullanici, onCikis, refresh }) {
                                   })}
                                 </div>
                               </td>
-                              <td className="py-3 px-2 text-right">
+                              <td className="py-2.5 px-1.5 text-right whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={(e) => {
