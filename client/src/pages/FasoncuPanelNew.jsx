@@ -588,46 +588,50 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
         ]}
       />
 
-      <main className="mx-auto w-full max-w-7xl px-3.5 py-5 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl px-3.5 pt-5 pb-28 sm:px-6 sm:py-8 overflow-x-hidden">
         {/* GPS ve Depoya Geliş Durum Şeridi */}
         <div className="grid gap-4 sm:grid-cols-2 mb-6">
-          <div className="card p-4 flex items-center justify-between gap-3">
+          <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Canlı Konum & Mesafe Hesabı</p>
-              <p className="text-sm font-medium text-ink mt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Canlı Konum & Mesafe Hesabı</p>
+                <Badge variant={gpsDurum === 'aktif' ? 'success' : 'warning'} size="sm" className="shrink-0">
+                  {gpsDurum === 'aktif' ? 'GPS Aktif' : 'GPS Kapalı'}
+                </Badge>
+              </div>
+              <p className="text-sm font-medium text-ink mt-1.5 break-words">
                 {gpsDurum === 'aktif'
                   ? 'GPS Açık · Dükkan mesafeleri canlı hesaplanıyor (Depo tam konumunuzu görmez)'
                   : 'GPS izni bekleniyor · Mesafe hesabı için konum izni verin'}
               </p>
             </div>
-            <Badge variant={gpsDurum === 'aktif' ? 'success' : 'warning'} size="sm" className="shrink-0">
-              {gpsDurum === 'aktif' ? 'GPS Aktif' : 'GPS Kapalı'}
-            </Badge>
           </div>
 
           <div
             key={aktifEta ? "eta-aktif" : "eta-bekliyor"}
             style={{ animation: "fadeInCard 0.35s ease-out" }}
-            className={`card p-4 flex items-center justify-between gap-3 transition-all duration-300 ${
+            className={`card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 transition-all duration-300 ${
               aktifEta ? "border-emerald-300 bg-emerald-50/70" : ""
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-                  {aktifEta ? "Yoldasınız · Ana Depo Varış" : "Ana Depo Varış Durumu"}
+                  {aktifEta ? (aktifEta.konumda ? "Ana Depo Konumundasınız" : "Yoldasınız · Ana Depo Varış") : "Ana Depo Varış Durumu"}
                 </p>
                 {aktifEta && (
-                  <Badge variant="success" size="sm">Aktif Yolculuk</Badge>
+                  <Badge variant="success" size="sm">{aktifEta.konumda ? "Konumda" : "Aktif Yolculuk"}</Badge>
                 )}
               </div>
-              <p className="text-sm font-medium text-ink mt-1">
+              <p className="text-sm font-medium text-ink mt-1.5 break-words">
                 {aktifEta
-                  ? `Tahmini varış dakikanız: ${aktifEta.tahminiDk} dk${aktifEta.mesafeKm != null ? ` (${aktifEta.mesafeKm} km)` : ""}`
+                  ? (aktifEta.konumda
+                      ? "Şu an konumdasınız (Ana depodasınız)"
+                      : `Tahmini varış dakikanız: ${aktifEta.tahminiDk} dk${aktifEta.mesafeKm != null ? ` (${aktifEta.mesafeKm} km)` : ""}`)
                   : "Henüz ana depoya çıkış bildirimi yapılmadı"}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {aktifEta ? (
                 <>
                   {aktifEta.rotaUrl && (
