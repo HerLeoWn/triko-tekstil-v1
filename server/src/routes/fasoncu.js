@@ -82,10 +82,8 @@ const SABIT_DEPO_ADRES = "Vatan, Çarşı Cd. No:50, 34035 Bayrampaşa/İstanbul
 // Vatan Mah. Çarşı Cad. No:50 Bayrampaşa tam kapı önü koordinatı
 let SABIT_DEPO_KONUM = { lat: 41.03658, lng: 28.90732 };
 
-// Daha önce yanlışlıkla PC konumu kaydedildiyse temizle
 try { db.prepare("DELETE FROM ayarlar WHERE anahtar = 'depo_konum'").run(); } catch {}
 
-// Sunucu açılışında açık adresten tam kapı önü koordinatını doğrula
 fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(SABIT_DEPO_ADRES)}`, {
   headers: { "User-Agent": "TrikoTekstilERP/1.0" }
 })
@@ -99,11 +97,17 @@ fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encode
   })
   .catch(() => {});
 
-const depoKonumu = () => SABIT_DEPO_KONUM;
-    }
-  } catch {}
-  return GIZLI_DEPO_KONUM;
+const gizliMesafeKm = (lat1, lng1, lat2, lng2) => {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
+
+const depoKonumu = () => SABIT_DEPO_KONUM;
 
 const kalemYazi = (k) =>
   `${k.urunAd}${k.urunKod ? ` (${k.urunKod})` : ''} · ${k.renk}${k.cuval ? ` · ${k.cuval} çuval` : ''}${k.toplam ? ` · ${k.toplam} seri` : ''}`;
