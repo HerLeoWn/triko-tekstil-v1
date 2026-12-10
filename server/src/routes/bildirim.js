@@ -1,7 +1,7 @@
 // Bildirim aboneliği: cihaz kaydı ve sunucunun genel anahtarı
 import express from 'express';
 import { wrap } from '../lib/yardimcilar.js';
-import { vapidPublic, aboneEkle, aboneSil } from '../lib/push.js';
+import { vapidPublic, aboneEkle, aboneSil, bildirimGonder } from '../lib/push.js';
 
 const router = express.Router();
 
@@ -16,6 +16,15 @@ router.post('/api/push/abone', wrap((req, res) => {
 
 router.post('/api/push/abone-sil', wrap((req, res) => {
   if (req.body?.endpoint) aboneSil(String(req.body.endpoint));
+  res.json({ ok: true });
+}));
+
+router.post('/api/push/test', wrap((req, res) => {
+  bildirimGonder([req.kullanici.id], {
+    baslik: 'BA Tekstil · Bildirim Testi',
+    metin: 'Harika! Fasoncu mal bildirimi yaptığında bu cihaza anında bildirim düşecek.',
+    url: '/',
+  });
   res.json({ ok: true });
 }));
 
