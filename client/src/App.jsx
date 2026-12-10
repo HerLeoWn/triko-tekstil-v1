@@ -94,6 +94,13 @@ function updateUrl(view, tab = '') {
 export default function App() {
   const [durum, setDurum] = useState('yukleniyor');
   const [kullanici, setKullanici] = useState(null);
+
+  useEffect(() => {
+    if (kullanici && pushDestekli() && Notification.permission === "granted") {
+      bildirimleriAc().catch(() => {});
+    }
+  }, [kullanici?.id]);
+
   const [hesapAcik, setHesapAcik] = useState(false);
   const [mesajAcik, setMesajAcik] = useState(false);
   const mesajlar = useMesajlar();
@@ -206,12 +213,6 @@ export default function App() {
     // Help
     { id: 'help-shortcuts', label: 'Klavye Kısayolları', description: 'Tüm kısayolları göster', category: 'Help', action: () => toast('Ctrl+K: Komut paleti | 1-6: Sekmeler | B: Sidebar | T: Tema'), shortcut: '?', icon: 'help-circle' },
   ];
-
-  useEffect(() => {
-    if (kullanici && pushDestekli() && Notification.permission === "granted") {
-      bildirimleriAc().catch(() => {});
-    }
-  }, [kullanici?.id]);
 
   const filteredCommands = commands.filter(cmd => !cmd.roles || cmd.roles.includes(kullanici?.rol || 'yonetici'));
 
