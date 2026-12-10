@@ -738,9 +738,22 @@ router.post('/api/fasoncu/rotalar/:id/alarm', wrap((req, res) => {
 
 
 // Ücretsiz OSRM (OpenStreetMap) üzerinden gerçek araba yolu km ve tahmini dakika hesabı
+// Sadece İstanbul / Marmara bölgesi içindeki gerçek GPS koordinatlarını kabul et (PC IP veya 0,0 hatasını engeller)
+function istanbulBolgesindeMi(lat, lng) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 39.5 && lat <= 42.0 && lng >= 26.5 && lng <= 31.0;
+}
+
+// Ücretsiz OSRM (OpenStreetMap) üzerinden gerçek araba yolu km ve tahmini dakika hesabı
 async function osrmYolHesapla(lat1, lng1, lat2, lng2) {
+  if (!istanbulBolgesindeMi(lat1, lng1)) {
+    return { km: null, dk: 15, kaynak: "varsayilan" };
+  }
+  const kusUcusu = gizliMesafeKm(lat1, lng1, lat2, lng2);
+  if (kusUcusu > 150) {
+    return { km: null, dk: 15, kaynak: "varsayilan" };
+  }
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=false`;
+    const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lng2}?overview=false`;
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 3500);
     const r = await fetch(url, { signal: ctrl.signal });
@@ -749,12 +762,11 @@ async function osrmYolHesapla(lat1, lng1, lat2, lng2) {
     const rota = j?.routes?.[0];
     if (rota && Number.isFinite(rota.distance) && Number.isFinite(rota.duration)) {
       const km = Number((rota.distance / 1000).toFixed(1));
-      // İstanbul şehir içi trafik payı (%25 + 2 dk)
       const dk = Math.max(2, Math.round((rota.duration / 60) * 1.25 + 2));
       return { km, dk, kaynak: "osrm" };
     }
   } catch {}
-  const km = Number(gizliMesafeKm(lat1, lng1, lat2, lng2).toFixed(1));
+  const km = Number(kusUcusu.toFixed(1));
   const dk = Math.max(3, Math.round((km / 25) * 60 + 3));
   return { km, dk, kaynak: "yerel" };
 }
@@ -775,15 +787,11 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   const konumGecerli = Number.isFinite(fLat) && Number.isFinite(fLng) && Math.abs(fLat) <= 90 && Math.abs(fLng) <= 180;
 
   let mesafe = null;
-  let tahminiDk = parseInt(req.body.tahminiDk, 10);
-  if (konumGecerli) {
+  let tahminiDk = 15;
+  if (konumGecerli && istanbulBolgesindeMi(fLat, fLng)) {
     const yol = await osrmYolHesapla(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng);
     mesafe = yol.km;
-    if (!Number.isFinite(tahminiDk) || tahminiDk <= 0) {
-      tahminiDk = yol.dk;
-    }
-  } else {
-    tahminiDk = Math.max(1, tahminiDk || 15);
+    tahminiDk = yol.dk;
   }
 
   const varisZamani = new Date(Date.now() + tahminiDk * 60000).toISOString();

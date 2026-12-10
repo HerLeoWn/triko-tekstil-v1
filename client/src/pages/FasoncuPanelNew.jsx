@@ -415,10 +415,10 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const handleDepoyaGeliyorumAc = async () => {
     try {
       const otomatikDk = depoyaTahminiDkHesapla();
+      const gecerliTr = benimKonum?.lat >= 39.5 && benimKonum?.lat <= 42.0 && benimKonum?.lng >= 26.5 && benimKonum?.lng <= 31.0;
       const res = await api.post("/api/fasoncu/depoya-geliyorum", {
-        tahminiDk: otomatikDk,
-        lat: benimKonum?.lat ?? null,
-        lng: benimKonum?.lng ?? null,
+        lat: gecerliTr ? benimKonum.lat : null,
+        lng: gecerliTr ? benimKonum.lng : null,
       });
       setAktifEta({ ...res.eta, rotaUrl: res.rotaUrl });
       if (window.trikoToast) {
