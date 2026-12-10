@@ -499,9 +499,13 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
       description: "Bu mal bildirimi kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
       confirmText: "Evet, Sil",
       onConfirm: async () => {
-        await (api.del ? api.del(`/api/gelen/${id}`) : api.delete(`/api/gelen/${id}`));
-        await trikoRefresh();
-        if (window.trikoToast) window.trikoToast("Bildirim silindi");
+        try {
+          await api.del(`/api/fasoncu/gelen-mallar/${id}`);
+          await trikoRefresh();
+          if (window.trikoToast) window.trikoToast("Bildirim silindi");
+        } catch (err) {
+          if (window.trikoToast) window.trikoToast(err.message || "Silinemedi", "error");
+        }
       },
     });
   };

@@ -401,9 +401,7 @@ router.post('/api/fasoncu/rotalar/:id/aktif', wrap((req, res) => {
 router.delete('/api/fasoncu/gelen-mallar/:id', wrap((req, res) => {
   const b = baslikBul(req.params.id);
   if (b.gonderen_id !== req.kullanici.id) throw new Error('Bu bildirim size ait değil.');
-  if (!['bekliyor', 'reddedildi'].includes(b.durum)) {
-    throw new Error('Muhasebe onayı verilmiş bildirimler silinemez.');
-  }
+  // Fasoncu kendi tum bildirim gecmisini (bekliyor, onaylandi, reddedildi) temizleyebilir
   db.transaction(() => {
     db.prepare('DELETE FROM gelen_mal_kalem WHERE gelen_id = ?').run(b.id);
     db.prepare('DELETE FROM gelen_mal WHERE id = ?').run(b.id);
