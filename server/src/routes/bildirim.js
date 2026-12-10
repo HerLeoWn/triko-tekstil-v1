@@ -19,13 +19,16 @@ router.post('/api/push/abone-sil', wrap((req, res) => {
   res.json({ ok: true });
 }));
 
-router.post('/api/push/test', wrap((req, res) => {
-  bildirimGonder([req.kullanici.id], {
+router.post('/api/push/test', wrap(async (req, res) => {
+  const sonuc = await bildirimGonder([req.kullanici.id], {
     baslik: 'BA Tekstil · Bildirim Testi',
     metin: 'Harika! Fasoncu mal bildirimi yaptığında bu cihaza anında bildirim düşecek.',
     url: '/',
   });
-  res.json({ ok: true });
+  if (!sonuc.gonderilen) {
+    throw new Error(sonuc.hata || 'Bildirim gönderilemedi.');
+  }
+  res.json({ ok: true, ...sonuc });
 }));
 
 export default router;

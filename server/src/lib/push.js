@@ -31,19 +31,26 @@ export function aboneSil(endpoint) {
 }
 
 // Verilen kullanıcıların tüm cihazlarına gönderir. Süresi dolmuş abonelikleri temizler.
-export function bildirimGonder(kullaniciIdleri, { baslik, metin, url = "/" }) {
-  if (!kullaniciIdleri.length) return;
+export async function bildirimGonder(kullaniciIdleri, { baslik, metin, url = "/" }) {
+  if (!kullaniciIdleri.length) return { gonderilen: 0, hata: "Hedef kullanıcı yok" };
   const payload = JSON.stringify({ baslik, metin, url });
   const satirlar = db.prepare(
     `SELECT * FROM push_abonelik WHERE kullanici_id IN (${kullaniciIdleri.map(() => "?").join(",")})`,
   ).all(...kullaniciIdleri);
-  satirlar.forEach((s) => {
-    webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 })
-      .catch((e) => {
-        if (e.statusCode === 404 || e.statusCode === 410) aboneSil(s.endpoint);
-        else console.error("Push gönderilemedi:", e.statusCode ?? e.message);
-      });
-  });
+  if (!satirlar.length) return { gonderilen: 0, hata: "Kayıtlı cihaz bulunamadı" };
+  let gonderilen = 0;
+  let sonHata = null;
+  await Promise.all(satirlar.map(async (s) => {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 });
+      gonderilen++;
+    } catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) aboneSil(s.endpoint);
+      sonHata = `${e.statusCode ?? ""} ${e.body || e.message}`.trim();
+      console.error("Push gönderilemedi:", sonHata);
+    }
+  }));
+  return { gonderilen, toplamCihaz: satirlar.length, hata: sonHata };
 }
 
 // Aktif tüm depo sorumlularının cihazlarına

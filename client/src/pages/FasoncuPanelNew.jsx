@@ -314,10 +314,15 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
     }
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude: lat, longitude: lng } = pos.coords;
-        setBenimKonum({ lat, lng });
-        setGpsDurum('aktif');
-        api.post('/api/konum/fasoncu', { lat, lng }).catch(() => {});
+        const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+        // 1500 metreden fazla sapmalı kaba PC IP/Wi-Fi konumlarını yok say
+        if (Number.isFinite(accuracy) && accuracy > 1500) {
+          setGpsDurum("kapali");
+          return;
+        }
+        setBenimKonum({ lat, lng, accuracy });
+        setGpsDurum("aktif");
+        api.post("/api/konum/fasoncu", { lat, lng }).catch(() => {});
       },
       () => setGpsDurum('kapali'),
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }

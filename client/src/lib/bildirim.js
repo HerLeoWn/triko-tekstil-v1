@@ -10,24 +10,32 @@ const base64ToBytes = (b64) => {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 };
 
-// İzin ister, varsa eski anahtarlı aboneliği yeniler ve cihazı sunucuya kaydeder
 export async function bildirimleriAc({ zorlaYenile = false } = {}) {
   if (!pushDestekli()) {
-    throw new Error("Bu tarayıcı bildirimleri desteklemiyor. iPhone ise Safari Paylaş > Ana Ekrana Ekle yapıp oradan açın.");
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    throw new Error(
+      ios
+        ? "iPhone: Safari alttaki Paylaş (↑) butonundan \"Ana Ekrana Ekle\" yapın ve ana ekrandaki simgeden açıp basın."
+        : "Bu tarayıcı bildirimleri desteklemiyor."
+    );
   }
   const izin = await Notification.requestPermission();
   if (izin !== "granted") {
-    throw new Error("Bildirim izni verilmedi. Tarayıcı/Telefon ayarlarından bildirimlere izin verin.");
+    throw new Error("Bildirim izni engelli! Tarayıcı/Telefon ayarlarından bildirimlere izin verin.");
   }
 
   const { anahtar } = await get("/api/push/anahtar");
   if (!anahtar) throw new Error("Sunucuda bildirim anahtarları tanımlı değil.");
 
-  const reg = await navigator.serviceWorker.ready;
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) {
+    reg = await navigator.serviceWorker.register("/sw.js");
+  }
+  await navigator.serviceWorker.ready;
+
   let sub = await reg.pushManager.getSubscription();
   const kayitliAnahtar = localStorage.getItem("triko_vapid_pub");
 
-  // Anahtar değiştiyse veya kullanıcı manuel yenilemeye bastıysa eski aboneliği temizle
   if (sub && (zorlaYenile || kayitliAnahtar !== anahtar)) {
     try { await sub.unsubscribe(); } catch {}
     sub = null;
@@ -47,6 +55,5 @@ export async function bildirimleriAc({ zorlaYenile = false } = {}) {
 
 export async function bildirimTestEt() {
   await bildirimleriAc({ zorlaYenile: true });
-  await post("/api/push/test", {});
-  return true;
+  return await post("/api/push/test", {});
 }

@@ -214,6 +214,11 @@ export default function App() {
     { id: 'help-shortcuts', label: 'Klavye Kısayolları', description: 'Tüm kısayolları göster', category: 'Help', action: () => toast('Ctrl+K: Komut paleti | 1-6: Sekmeler | B: Sidebar | T: Tema'), shortcut: '?', icon: 'help-circle' },
   ];
 
+  useEffect(() => {
+    window.trikoToast = toast;
+    return () => { delete window.trikoToast; };
+  }, []);
+
   const filteredCommands = commands.filter(cmd => !cmd.roles || cmd.roles.includes(kullanici?.rol || 'yonetici'));
 
   return (

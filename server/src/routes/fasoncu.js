@@ -90,7 +90,16 @@ const gizliMesafeKm = (lat1, lng1, lat2, lng2) => {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-const depoKonumu = () => GIZLI_DEPO_KONUM;
+const depoKonumu = () => {
+  try {
+    const r = db.prepare("SELECT deger FROM ayarlar WHERE anahtar = 'depo_konum'").get();
+    if (r?.deger) {
+      const p = JSON.parse(r.deger);
+      if (gecerliKonum(p.lat, p.lng)) return { lat: p.lat, lng: p.lng };
+    }
+  } catch {}
+  return GIZLI_DEPO_KONUM;
+};
 
 const kalemYazi = (k) =>
   `${k.urunAd}${k.urunKod ? ` (${k.urunKod})` : ''} · ${k.renk}${k.cuval ? ` · ${k.cuval} çuval` : ''}${k.toplam ? ` · ${k.toplam} seri` : ''}`;
@@ -777,7 +786,7 @@ router.get('/api/fasoncu/yol-hesapla', wrap(async (req, res) => {
   const fLat = Number(req.query.lat);
   const fLng = Number(req.query.lng);
   if (!gecerliKonum(fLat, fLng)) return res.json({ km: null, dk: 15 });
-  const sonuc = await osrmYolHesapla(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng);
+  const sonuc = await osrmYolHesapla(fLat, fLng, depoKonumu().lat, depoKonumu().lng);
   res.json(sonuc);
 }));
 
@@ -789,7 +798,7 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   let mesafe = null;
   let tahminiDk = 15;
   if (konumGecerli && istanbulBolgesindeMi(fLat, fLng)) {
-    const yol = await osrmYolHesapla(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng);
+    const yol = await osrmYolHesapla(fLat, fLng, depoKonumu().lat, depoKonumu().lng);
     mesafe = yol.km;
     tahminiDk = yol.dk;
   }
