@@ -95,12 +95,6 @@ export default function App() {
   const [durum, setDurum] = useState('yukleniyor');
   const [kullanici, setKullanici] = useState(null);
 
-  useEffect(() => {
-    if (kullanici && pushDestekli() && Notification.permission === "granted") {
-      bildirimleriAc().catch(() => {});
-    }
-  }, [kullanici?.id]);
-
   const [hesapAcik, setHesapAcik] = useState(false);
   const [mesajAcik, setMesajAcik] = useState(false);
   const mesajlar = useMesajlar();
@@ -164,6 +158,17 @@ export default function App() {
     setDurum('oturum');
   };
 
+  useEffect(() => {
+    window.trikoToast = toast;
+    return () => { delete window.trikoToast; };
+  }, []);
+
+  useEffect(() => {
+    if (kullanici && pushDestekli() && Notification.permission === "granted") {
+      bildirimleriAc().catch(() => {});
+    }
+  }, [kullanici?.id]);
+
   if (durum === 'yukleniyor') return <div className="p-10 text-center text-sm text-ink-muted">Yükleniyor…</div>;
   if (durum === 'kurulum') return <KurulumEkrani onTamam={girdi} />;
   if (durum === 'giris') return <GirisEkrani onTamam={girdi} />;
@@ -213,11 +218,6 @@ export default function App() {
     // Help
     { id: 'help-shortcuts', label: 'Klavye Kısayolları', description: 'Tüm kısayolları göster', category: 'Help', action: () => toast('Ctrl+K: Komut paleti | 1-6: Sekmeler | B: Sidebar | T: Tema'), shortcut: '?', icon: 'help-circle' },
   ];
-
-  useEffect(() => {
-    window.trikoToast = toast;
-    return () => { delete window.trikoToast; };
-  }, []);
 
   const filteredCommands = commands.filter(cmd => !cmd.roles || cmd.roles.includes(kullanici?.rol || 'yonetici'));
 
