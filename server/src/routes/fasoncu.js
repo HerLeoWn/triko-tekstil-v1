@@ -757,20 +757,22 @@ router.post('/api/fasoncu/rotalar/:id/alarm', wrap((req, res) => {
 // Ücretsiz OSRM (OpenStreetMap) üzerinden gerçek araba yolu km ve tahmini dakika hesabı
 // Sadece İstanbul / Marmara bölgesi içindeki gerçek GPS koordinatlarını kabul et (PC IP veya 0,0 hatasını engeller)
 function istanbulBolgesindeMi(lat, lng) {
-  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 39.5 && lat <= 42.0 && lng >= 26.5 && lng <= 31.0;
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 40.5 && lat <= 41.6 && lng >= 27.8 && lng <= 30.0;
 }
 
-// Ücretsiz OSRM (OpenStreetMap) üzerinden gerçek araba yolu km ve tahmini dakika hesabı
 async function osrmYolHesapla(lat1, lng1, lat2, lng2) {
   if (!istanbulBolgesindeMi(lat1, lng1)) {
-    return { km: null, dk: 15, kaynak: "varsayilan" };
+    return { km: null, dk: 15, konumda: false, kaynak: "varsayilan" };
   }
   const kusUcusu = gizliMesafeKm(lat1, lng1, lat2, lng2);
-  if (kusUcusu > 150) {
-    return { km: null, dk: 15, kaynak: "varsayilan" };
+  if (kusUcusu > 100) {
+    return { km: null, dk: 15, konumda: false, kaynak: "varsayilan" };
+  }
+  if (kusUcusu <= 0.15) {
+    return { km: 0, dk: 0, konumda: true, kaynak: "konumda" };
   }
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lng2}?overview=false`;
+    const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=false`;
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 3500);
     const r = await fetch(url, { signal: ctrl.signal });
@@ -778,47 +780,53 @@ async function osrmYolHesapla(lat1, lng1, lat2, lng2) {
     const j = await r.json();
     const rota = j?.routes?.[0];
     if (rota && Number.isFinite(rota.distance) && Number.isFinite(rota.duration)) {
+      if (rota.distance <= 150) {
+        return { km: 0, dk: 0, konumda: true, kaynak: "konumda" };
+      }
       const km = Number((rota.distance / 1000).toFixed(1));
-      const dk = Math.max(2, Math.round((rota.duration / 60) * 1.25 + 2));
-      return { km, dk, kaynak: "osrm" };
+      const dk = Math.max(2, Math.round((rota.duration / 60) * 1.2 + 1));
+      return { km, dk, konumda: false, kaynak: "osrm" };
     }
   } catch {}
   const km = Number(kusUcusu.toFixed(1));
-  const dk = Math.max(3, Math.round((km / 25) * 60 + 3));
-  return { km, dk, kaynak: "yerel" };
+  const dk = Math.max(2, Math.round((km / 25) * 60 + 2));
+  return { km, dk, konumda: false, kaynak: "yerel" };
 }
 
-// Fasoncu ana depoya gelirken yöneticiye ETA bildirir (tam koordinat gizli kalır)
-// Anlık ücretsiz yol süresi sorgusu (modal açılmadan önce gerçek dakika/km göstermek için)
 router.get('/api/fasoncu/yol-hesapla', wrap(async (req, res) => {
   const fLat = Number(req.query.lat);
   const fLng = Number(req.query.lng);
-  if (!gecerliKonum(fLat, fLng)) return res.json({ km: null, dk: 15 });
-  const sonuc = await osrmYolHesapla(fLat, fLng, depoKonumu().lat, depoKonumu().lng);
+  const hedef = depoKonumu();
+  if (!gecerliKonum(fLat, fLng)) return res.json({ km: null, dk: 15, konumda: false });
+  const sonuc = await osrmYolHesapla(fLat, fLng, hedef.lat, hedef.lng);
   res.json(sonuc);
 }));
 
 router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   const fLat = Number(req.body.lat);
   const fLng = Number(req.body.lng);
+  const hedef = depoKonumu();
   const konumGecerli = Number.isFinite(fLat) && Number.isFinite(fLng) && Math.abs(fLat) <= 90 && Math.abs(fLng) <= 180;
 
   let mesafe = null;
   let tahminiDk = 15;
+  let konumda = false;
   if (konumGecerli && istanbulBolgesindeMi(fLat, fLng)) {
-    const yol = await osrmYolHesapla(fLat, fLng, depoKonumu().lat, depoKonumu().lng);
+    const yol = await osrmYolHesapla(fLat, fLng, hedef.lat, hedef.lng);
     mesafe = yol.km;
     tahminiDk = yol.dk;
+    konumda = !!yol.konumda;
   }
 
   const varisZamani = new Date(Date.now() + tahminiDk * 60000).toISOString();
-  const rotaUrl = `https://www.google.com/maps/dir/?api=1${konumGecerli ? `&origin=${fLat},${fLng}` : ""}&destination=${GIZLI_DEPO_KONUM.lat},${GIZLI_DEPO_KONUM.lng}`;
+  const rotaUrl = `https://www.google.com/maps/dir/?api=1${konumGecerli && istanbulBolgesindeMi(fLat, fLng) ? `&origin=${fLat},${fLng}` : ""}&destination=${encodeURIComponent(SABIT_DEPO_ADRES)}&travelmode=driving`;
 
   const kayit = {
     fasoncuId: req.kullanici.id,
     fasoncuAd: req.kullanici.ad,
     tahminiDk,
     mesafeKm: mesafe,
+    konumda,
     varisZamani,
     rotaUrl,
     tarih: now(),
@@ -826,19 +834,20 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   db.prepare(`INSERT INTO ayarlar (anahtar, deger) VALUES ('fasoncu_eta', ?)
               ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger`)
     .run(JSON.stringify(kayit));
+
+  const bildirimMetni = konumda
+    ? `${req.kullanici.ad} şu an ana depo konumunda.`
+    : `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""} sonra burada olacak.`;
+
   Promise.resolve(yoneticilereGonder({
-    baslik: 'Fasoncu Yola Çıktı 🚚',
-    metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""} sonra burada olacak.`,
+    baslik: konumda ? 'Fasoncu Depo Konumunda 📍' : 'Fasoncu Yola Çıktı 🚚',
+    metin: bildirimMetni,
     url: '/?view=gelen',
   })).catch(() => {});
-  yoneticiyeMesaj(
-    `${req.kullanici.ad} ana depoya mal getiriyor · Tahmini varış: ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""}`,
-    req.kullanici.ad
-  );
+  yoneticiyeMesaj(bildirimMetni, req.kullanici.ad);
   res.json({ ok: true, eta: kayit, rotaUrl });
 }));
 
-// Fasoncu aktif yolculuk bildirimini iptal eder
 router.delete('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
   db.prepare("DELETE FROM ayarlar WHERE anahtar = 'fasoncu_eta'").run();
   yoneticiyeMesaj(`${req.kullanici.ad} ana depo geliş bildirimini iptal etti.`, req.kullanici.ad);

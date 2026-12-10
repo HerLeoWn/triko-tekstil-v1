@@ -16,8 +16,8 @@ export const guvenliParse = (s, varsayilan) => {
 };
 
 // Hata olursa 400 ve hata mesajı döner
-export const wrap = (fn) => (req, res) => {
-  try { fn(req, res); }
+export const wrap = (fn) => async (req, res) => {
+  try { await fn(req, res); }
   catch (e) { res.status(400).json({ error: e.message }); }
 };
 
