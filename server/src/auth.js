@@ -107,7 +107,7 @@ export function kimlik(req, res, next) {
 
 // Hangi roller hangi isteği yapabilir. Liste null ise giriş yapmış herkes yapabilir.
 function izinliRoller(method, path) {
-  if (path === '/api/hesap') return null;
+  if (path === '/api/hesap' || path.startsWith('/api/push')) return null;
   if (path === '/api/fasoncu/eta' && method === 'GET') return ['yonetici', 'fasoncu'];
   if (path === '/api/fasoncu/eta' && method === 'GET') return ['yonetici', 'fasoncu'];
   if (path.startsWith('/api/fasoncu')) return ['fasoncu'];
