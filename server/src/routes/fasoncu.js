@@ -78,24 +78,28 @@ const gecerliKonum = (lat, lng) =>
 const gun = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
 // Gizli sabit ana depo koordinati (istemciye acik adres/koordinat gonderilmez)
-const GIZLI_DEPO_KONUM = Object.freeze({ lat: 41.03528, lng: 28.90562 });
+const SABIT_DEPO_ADRES = "Vatan, Çarşı Cd. No:50, 34035 Bayrampaşa/İstanbul";
+// Vatan Mah. Çarşı Cad. No:50 Bayrampaşa tam kapı önü koordinatı
+let SABIT_DEPO_KONUM = { lat: 41.03658, lng: 28.90732 };
 
-const gizliMesafeKm = (lat1, lng1, lat2, lng2) => {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
+// Daha önce yanlışlıkla PC konumu kaydedildiyse temizle
+try { db.prepare("DELETE FROM ayarlar WHERE anahtar = 'depo_konum'").run(); } catch {}
 
-const depoKonumu = () => {
-  try {
-    const r = db.prepare("SELECT deger FROM ayarlar WHERE anahtar = 'depo_konum'").get();
-    if (r?.deger) {
-      const p = JSON.parse(r.deger);
-      if (gecerliKonum(p.lat, p.lng)) return { lat: p.lat, lng: p.lng };
+// Sunucu açılışında açık adresten tam kapı önü koordinatını doğrula
+fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(SABIT_DEPO_ADRES)}`, {
+  headers: { "User-Agent": "TrikoTekstilERP/1.0" }
+})
+  .then((r) => r.json())
+  .then((arr) => {
+    const p = arr?.[0];
+    const lat = Number(p?.lat), lng = Number(p?.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 41.02 && lat <= 41.05 && lng >= 28.89 && lng <= 28.92) {
+      SABIT_DEPO_KONUM = { lat, lng };
+    }
+  })
+  .catch(() => {});
+
+const depoKonumu = () => SABIT_DEPO_KONUM;
     }
   } catch {}
   return GIZLI_DEPO_KONUM;
