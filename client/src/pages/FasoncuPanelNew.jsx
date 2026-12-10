@@ -275,6 +275,20 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [etaDakika, setEtaDakika] = useState(15);
   const [aktifEta, setAktifEta] = useState(null);
+  const [depoYolBilgi, setDepoYolBilgi] = useState(null);
+
+  useEffect(() => {
+    api.get("/api/fasoncu/eta").then((eta) => {
+      if (eta && eta.varisZamani) setAktifEta(eta);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!benimKonum?.lat || !benimKonum?.lng) return;
+    api.get(`/api/fasoncu/yol-hesapla?lat=${benimKonum.lat}&lng=${benimKonum.lng}`)
+      .then((res) => { if (res && res.dk) setDepoYolBilgi(res); })
+      .catch(() => {});
+  }, [benimKonum?.lat, benimKonum?.lng]);
   const [seciliHedefId, setSeciliHedefId] = useState(() => localStorage.getItem("triko_fasoncu_hedef_id") || "");
 
   const hedefSec = (id) => {
@@ -381,13 +395,23 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
 
   // Ana depoya tahmini süreyi hesapla
   const depoyaTahminiDkHesapla = () => {
+    if (depoYolBilgi?.dk) return depoYolBilgi.dk;
     const depo = typeof data.depo_konum === 'string' ? JSON.parse(data.depo_konum) : data.depo_konum;
     if (benimKonum && depo?.lat && depo?.lng) {
       const km = mesafeKm(benimKonum.lat, benimKonum.lng, depo.lat, depo.lng);
-      // Şehir içi ortalama 25 km/s + 3 dk trafik payı
       return Math.max(3, Math.round((km / 25) * 60 + 3));
     }
     return 15;
+  };
+
+  const handleDepoyaGeliyorumIptal = async () => {
+    try {
+      await api.del("/api/fasoncu/depoya-geliyorum");
+      setAktifEta(null);
+      if (window.trikoToast) window.trikoToast("Yolculuk bildirimi iptal edildi");
+    } catch (err) {
+      if (window.trikoToast) window.trikoToast(err.message || "İptal edilemedi", "error");
+    }
   };
 
   const handleDepoyaGeliyorumAc = () => {
@@ -584,29 +608,54 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
             </Badge>
           </div>
 
-          <div className="card p-4 flex items-center justify-between">
+          <div
+            key={aktifEta ? "eta-aktif" : "eta-bekliyor"}
+            style={{ animation: "fadeInCard 0.35s ease-out" }}
+            className={`card p-4 flex items-center justify-between gap-3 transition-all duration-300 ${
+              aktifEta ? "border-emerald-300 bg-emerald-50/70" : ""
+            }`}
+          >
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Ana Depo Varış Durumu</p>
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+                  {aktifEta ? "Yoldasınız · Ana Depo Varış" : "Ana Depo Varış Durumu"}
+                </p>
+                {aktifEta && (
+                  <Badge variant="success" size="sm">Aktif Yolculuk</Badge>
+                )}
+              </div>
               <p className="text-sm font-medium text-ink mt-1">
                 {aktifEta
-                  ? `Depoya bildirim gönderildi · Tahmini ${aktifEta.tahminiDk} dk${aktifEta.mesafeKm != null ? ` (${aktifEta.mesafeKm} km)` : ""}`
-                  : 'Henüz ana depoya çıkış bildirimi yapılmadı'}
+                  ? `Tahmini varış dakikanız: ${aktifEta.tahminiDk} dk${aktifEta.mesafeKm != null ? ` (${aktifEta.mesafeKm} km)` : ""}`
+                  : "Henüz ana depoya çıkış bildirimi yapılmadı"}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {aktifEta?.rotaUrl && (
-                <a
-                  href={aktifEta.rotaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-ghost btn-sm"
-                >
-                  Rotayı Aç ↗
-                </a>
+            <div className="flex items-center gap-2 shrink-0">
+              {aktifEta ? (
+                <>
+                  {aktifEta.rotaUrl && (
+                    <a
+                      href={aktifEta.rotaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-ghost btn-sm"
+                    >
+                      Rotayı Aç ↗
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleDepoyaGeliyorumIptal}
+                    className="btn-sm rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors"
+                  >
+                    İptal Et
+                  </button>
+                </>
+              ) : (
+                <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm shrink-0 whitespace-nowrap">
+                  Yola Çıktım Bildir
+                </button>
               )}
-              <button onClick={handleDepoyaGeliyorumAc} className="btn btn-sm shrink-0 whitespace-nowrap">
-                Yola Çıktım Bildir
-              </button>
             </div>
           </div>
         </div>

@@ -736,8 +736,40 @@ router.post('/api/fasoncu/rotalar/:id/alarm', wrap((req, res) => {
   res.json({ ok: true });
 }));
 
+
+// Ücretsiz OSRM (OpenStreetMap) üzerinden gerçek araba yolu km ve tahmini dakika hesabı
+async function osrmYolHesapla(lat1, lng1, lat2, lng2) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=false`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3500);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    const rota = j?.routes?.[0];
+    if (rota && Number.isFinite(rota.distance) && Number.isFinite(rota.duration)) {
+      const km = Number((rota.distance / 1000).toFixed(1));
+      // İstanbul şehir içi trafik payı (%25 + 2 dk)
+      const dk = Math.max(2, Math.round((rota.duration / 60) * 1.25 + 2));
+      return { km, dk, kaynak: "osrm" };
+    }
+  } catch {}
+  const km = Number(gizliMesafeKm(lat1, lng1, lat2, lng2).toFixed(1));
+  const dk = Math.max(3, Math.round((km / 25) * 60 + 3));
+  return { km, dk, kaynak: "yerel" };
+}
+
 // Fasoncu ana depoya gelirken yöneticiye ETA bildirir (tam koordinat gizli kalır)
-router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
+// Anlık ücretsiz yol süresi sorgusu (modal açılmadan önce gerçek dakika/km göstermek için)
+router.get('/api/fasoncu/yol-hesapla', wrap(async (req, res) => {
+  const fLat = Number(req.query.lat);
+  const fLng = Number(req.query.lng);
+  if (!gecerliKonum(fLat, fLng)) return res.json({ km: null, dk: 15 });
+  const sonuc = await osrmYolHesapla(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng);
+  res.json(sonuc);
+}));
+
+router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   const fLat = Number(req.body.lat);
   const fLng = Number(req.body.lng);
   const konumGecerli = Number.isFinite(fLat) && Number.isFinite(fLng) && Math.abs(fLat) <= 90 && Math.abs(fLng) <= 180;
@@ -745,9 +777,10 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
   let mesafe = null;
   let tahminiDk = parseInt(req.body.tahminiDk, 10);
   if (konumGecerli) {
-    mesafe = Number(gizliMesafeKm(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng).toFixed(1));
+    const yol = await osrmYolHesapla(fLat, fLng, GIZLI_DEPO_KONUM.lat, GIZLI_DEPO_KONUM.lng);
+    mesafe = yol.km;
     if (!Number.isFinite(tahminiDk) || tahminiDk <= 0) {
-      tahminiDk = Math.max(3, Math.round((mesafe / 25) * 60 + 3));
+      tahminiDk = yol.dk;
     }
   } else {
     tahminiDk = Math.max(1, tahminiDk || 15);
@@ -762,6 +795,7 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
     tahminiDk,
     mesafeKm: mesafe,
     varisZamani,
+    rotaUrl,
     tarih: now(),
   };
   db.prepare(`INSERT INTO ayarlar (anahtar, deger) VALUES ('fasoncu_eta', ?)
@@ -777,6 +811,13 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
     req.kullanici.ad
   );
   res.json({ ok: true, eta: kayit, rotaUrl });
+}));
+
+// Fasoncu aktif yolculuk bildirimini iptal eder
+router.delete('/api/fasoncu/depoya-geliyorum', wrap((req, res) => {
+  db.prepare("DELETE FROM ayarlar WHERE anahtar = 'fasoncu_eta'").run();
+  yoneticiyeMesaj(`${req.kullanici.ad} ana depo geliş bildirimini iptal etti.`, req.kullanici.ad);
+  res.json({ ok: true });
 }));
 
 // Yönetici ve fasoncu aktif ETA bilgisini okur (koordinat içermez)

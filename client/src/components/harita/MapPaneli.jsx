@@ -12,7 +12,7 @@ export function MapPaneli({ noktalar = [], cizgi = null, yukseklik = 300 }) {
   useEffect(() => {
     if (!haritaRef.current) {
       haritaRef.current = L.map(kapRef.current).setView([41.04, 28.9], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap',
         maxZoom: 19,
       }).addTo(haritaRef.current);
