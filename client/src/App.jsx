@@ -109,9 +109,15 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
 
   const toast = (msg, type = 'info') => {
-    const id = Date.now();
-    setToasts(t => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3000);
+    const id = Date.now() + Math.random();
+    const hataMi = type === 'error' || type === 'hata';
+    setToasts(t => [...t, {
+      id,
+      baslik: hataMi ? 'Uyarı' : (type && type !== 'info' ? type : 'Bilgi'),
+      metin: String(msg || ''),
+      tip: hataMi ? 'hata' : 'bilgi',
+    }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500);
   };
 
   const kontrol = useCallback(async () => {

@@ -124,7 +124,7 @@ const yoneticiyeMesaj = (icerik, gonderenAd) => {
   db.prepare(`INSERT INTO mesajlar (id, tur, gonderen_id, gonderen_ad, alici_id, alici_rol, ref_gun, icerik, tarih)
               VALUES (?,?,?,?,?,?,?,?,?)`)
     .run(uid(), 'gelen', null, gonderenAd, null, 'yonetici', null, icerik, now());
-  yoneticilereGonder({ baslik: 'Triko', metin: icerik.split('\n')[0], url: '/' });
+  Promise.resolve(yoneticilereGonder({ baslik: 'Triko', metin: icerik.split('\n')[0], url: '/' })).catch(() => {});
 };
 
 function kalemleriDogrula(girdi) {
@@ -826,11 +826,11 @@ router.post('/api/fasoncu/depoya-geliyorum', wrap(async (req, res) => {
   db.prepare(`INSERT INTO ayarlar (anahtar, deger) VALUES ('fasoncu_eta', ?)
               ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger`)
     .run(JSON.stringify(kayit));
-  yoneticilereGonder({
+  Promise.resolve(yoneticilereGonder({
     baslik: 'Fasoncu Yola Çıktı 🚚',
     metin: `${req.kullanici.ad} ana depoya geliyor. Tahmini ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""} sonra burada olacak.`,
     url: '/?view=gelen',
-  });
+  })).catch(() => {});
   yoneticiyeMesaj(
     `${req.kullanici.ad} ana depoya mal getiriyor · Tahmini varış: ${tahminiDk} dakika${mesafe !== null ? ` (${mesafe} km)` : ""}`,
     req.kullanici.ad
