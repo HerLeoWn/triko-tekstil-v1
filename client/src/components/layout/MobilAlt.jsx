@@ -1,3 +1,4 @@
+import { bildirimTestEt } from '../../lib/bildirim.js';
 import { useState, useEffect } from 'react';
 import {
   LayoutDashboard, Package, Truck, PackageOpen, MoreHorizontal,
@@ -134,6 +135,24 @@ export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, o
             )}
 
             <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border">
+
+              <button
+                type="button"
+                onClick={async () => {
+                  setMoreOpen(false);
+                  try {
+                    await bildirimTestEt();
+                    if (window.trikoToast) window.trikoToast("Bildirim aktif! Telefonuna test bildirimi gönderildi.");
+                  } catch (err) {
+                    if (window.trikoToast) window.trikoToast(err.message || "Bildirim açılamadı", "error");
+                    else alert(err.message);
+                  }
+                }}
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface py-2.5 text-xs font-medium text-ink"
+              >
+                <Bell className="h-4 w-4 text-primary" />
+                <span>Bildirim</span>
+              </button>
 
               <button
                 type="button"

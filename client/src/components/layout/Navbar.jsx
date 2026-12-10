@@ -1,3 +1,4 @@
+import { bildirimTestEt } from '../../lib/bildirim.js';
 import { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, Package, Truck, CheckCircle, PackageOpen, GitBranch, Users, ChevronLeft, ChevronRight, Menu, X, LogOut, User, Sun, Moon, Bell, MessageSquare, PieChart, MapPin, List, Download, Upload } from 'lucide-react';
 
@@ -170,6 +171,29 @@ export default function Navbar({
           <div className="my-3 border-t border-border" role="separator" />
 
           
+          {/* Bildirimleri Aç / Test Et butonu */}
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await bildirimTestEt();
+                if (window.trikoToast) window.trikoToast("Bildirim aktif! Bu cihaza test bildirimi gönderildi.");
+              } catch (err) {
+                if (window.trikoToast) window.trikoToast(err.message || "Bildirim açılamadı", "error");
+                else alert(err.message);
+              }
+            }}
+            className={`
+              flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-muted
+              hover:bg-surface hover:text-ink transition-all duration-fast focus-ring
+              ${collapsed ? "justify-center" : "justify-start"}
+            `}
+            title={collapsed ? "Bildirimleri Aç / Test Et" : undefined}
+          >
+            <Bell className="h-5 w-5 shrink-0 text-primary" />
+            {!collapsed && <span className="truncate">Bildirim Aç / Test</span>}
+          </button>
+
           {/* Mesajlar butonu */}
           <button
             onClick={onMesajAc}
