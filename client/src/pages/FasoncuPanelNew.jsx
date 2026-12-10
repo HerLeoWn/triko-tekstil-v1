@@ -270,10 +270,8 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
   const [benimKonum, setBenimKonum] = useState(null);
   const [gpsDurum, setGpsDurum] = useState('bekliyor');
   const [simdi, setSimdi] = useState(Date.now());
-  const [etaModalOpen, setEtaModalOpen] = useState(false);
   const [confirmModal, setConfirmModal] = useState(null); // { title, description, confirmText, onConfirm }
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const [etaDakika, setEtaDakika] = useState(15);
   const [aktifEta, setAktifEta] = useState(null);
   const [depoYolBilgi, setDepoYolBilgi] = useState(null);
 
@@ -414,23 +412,17 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
     }
   };
 
-  const handleDepoyaGeliyorumAc = () => {
-    setEtaDakika(depoyaTahminiDkHesapla());
-    setEtaModalOpen(true);
-  };
-
-  const handleDepoyaGeliyorumGonder = async (e) => {
-    e.preventDefault();
+  const handleDepoyaGeliyorumAc = async () => {
     try {
-      const res = await api.post('/api/fasoncu/depoya-geliyorum', {
-        tahminiDk: etaDakika,
+      const otomatikDk = depoyaTahminiDkHesapla();
+      const res = await api.post("/api/fasoncu/depoya-geliyorum", {
+        tahminiDk: otomatikDk,
         lat: benimKonum?.lat ?? null,
         lng: benimKonum?.lng ?? null,
       });
       setAktifEta({ ...res.eta, rotaUrl: res.rotaUrl });
-      setEtaModalOpen(false);
-      if (res.rotaUrl) {
-        window.open(res.rotaUrl, "_blank", "noopener,noreferrer");
+      if (window.trikoToast) {
+        window.trikoToast(`Depoya bildirildi · Tahmini varış: ${res.eta.tahminiDk} dk`);
       }
     } catch (err) {
       (window.trikoToast ? (m) => window.trikoToast(m, "Uyarı") : alert)(err.message);
@@ -1157,39 +1149,6 @@ function FasoncuPanelSayfa({ activeTab: propTab, onTabChange }) {
             <div className="input-group">
               <label htmlFor="rota-not" className="label">Not (isteğe bağlı)</label>
               <input id="rota-not" type="text" className="inp" placeholder="Örn: Kapı girişi arka sokaktan" defaultValue={editingRota?.not || ''} />
-            </div>
-          </form>
-        </SlideOver>
-
-        {/* MODAL 2: ANA DEPOYA GELİYORUM BİLDİRİMİ */}
-        <SlideOver
-          isOpen={etaModalOpen}
-          onClose={() => setEtaModalOpen(false)}
-          title="Ana Depoya Geliş Bildirimi"
-          width="440px"
-          footer={
-            <div className="flex w-full justify-end gap-3">
-              <button type="button" onClick={() => setEtaModalOpen(false)} className="btn-ghost">İptal</button>
-              <button type="submit" form="eta-form" className="btn">Depoya Bildir</button>
-            </div>
-          }
-        >
-          <form id="eta-form" className="space-y-4" onSubmit={handleDepoyaGeliyorumGonder}>
-            <p className="text-sm text-ink-muted">
-              Depo sorumlusuna yalnızca <strong>tahmini kaç dakika sonra depoda olacağınız</strong> bildirim olarak gönderilir. Konumunuz paylaşılmaz.
-            </p>
-            <div className="input-group">
-              <label htmlFor="eta-dk" className="label">Tahmini Varış Süresi (Dakika) *</label>
-              <input
-                id="eta-dk"
-                type="number"
-                min="1"
-                max="240"
-                className="inp text-lg font-semibold"
-                value={etaDakika}
-                onChange={(e) => setEtaDakika(Number(e.target.value))}
-                required
-              />
             </div>
           </form>
         </SlideOver>
