@@ -51,11 +51,11 @@ export default function AppShell({
 
       <main
         id="main-content"
-        className={`transition-all duration-normal ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'}`}
+        className={`transition-all duration-normal ${sidebarOpen ? 'lg:ml-[var(--sidebar-width,256px)]' : 'lg:ml-[var(--sidebar-collapsed,64px)]'}`}
         role="main"
         tabIndex={-1}
       >
-        <div className="min-w-0 max-w-full overflow-x-hidden p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
+        <div className="min-w-0 max-w-full overflow-x-hidden p-3 sm:p-4 lg:p-6 pt-4 lg:pt-8 pb-[var(--nav-height,5.5rem)] lg:pb-8">
           {children}
         </div>
       </main>

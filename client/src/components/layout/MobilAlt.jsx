@@ -201,7 +201,7 @@ export function MobilAlt({ aktif, onSec, kullanici, activeTab = '', onHesapAc, o
 
       {/* Yatay Alt Navigasyon Barı (Telefon + Tablet) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around gap-1 border-t border-border bg-surface-alt px-2 py-1.5 shadow-soft lg:hidden mobil-alt"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around gap-1 border-t border-border bg-surface-alt px-2 py-1 shadow-soft lg:hidden mobil-alt"
         role="tablist"
         aria-label="Ana navigasyon"
       >

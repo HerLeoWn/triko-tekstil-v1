@@ -93,7 +93,7 @@ function KullanicilarSayfa({ kullanici, onCikis, refresh }) {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* Summary Cards */}
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 mb-6">
+        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 mb-6">
           <div className="card p-4">
             <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">Toplam</p>
             <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">{stats.toplam}</p>

@@ -181,12 +181,12 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                     />
                   ),
                 },
-                { key: 'tarih', header: 'Tarih', className: 'font-medium min-w-[110px] whitespace-nowrap' },
-                { key: 'saat', header: 'Saat', className: 'min-w-[70px] whitespace-nowrap text-ink-muted' },
+                { key: 'tarih', header: 'Tarih', className: 'font-medium min-w-[80px] sm:min-w-[110px] whitespace-nowrap' },
+                { key: 'saat', header: 'Saat', className: 'min-w-[50px] sm:min-w-[70px] whitespace-nowrap text-ink-muted' },
                 {
                   key: 'stok',
                   header: 'Kaynak',
-                  className: 'min-w-[100px]',
+                  className: 'min-w-[70px] sm:min-w-[100px]',
                   render: (v) => (
                     <Badge variant={Number(v) === 1 ? 'success' : 'neutral'} size="sm">
                       {Number(v) === 1 ? 'Stoktan' : 'Manuel'}
@@ -196,14 +196,14 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                 {
                   key: 'depo',
                   header: 'Depo',
-                  className: 'min-w-[130px]',
+                  className: 'min-w-[100px] sm:min-w-[130px]',
                   render: (v) => <Badge variant="depo" size="sm">{v}</Badge>,
                 },
-                { key: 'urun', header: 'Ürün Kodu', className: 'min-w-[120px] font-semibold' },
+                { key: 'urun', header: 'Ürün Kodu', className: 'min-w-[90px] sm:min-w-[120px] font-semibold' },
                 {
                   key: 'renk',
                   header: 'Renk',
-                  className: 'min-w-[90px]',
+                  className: 'min-w-[70px] sm:min-w-[90px]',
                   render: (v) => v && v !== '-' ? (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
@@ -216,14 +216,14 @@ function GidenMallarSayfa({ kullanici, onCikis, refresh }) {
                 {
                   key: 'toplamSeri',
                   header: 'Seri',
-                  className: 'tabular-nums text-right min-w-[80px] font-medium text-primary',
+                  className: 'tabular-nums text-right min-w-[60px] sm:min-w-[80px] font-medium text-primary',
                 },
                 {
                   key: 'cuval',
                   header: 'Çuval',
-                  className: 'tabular-nums text-right min-w-[70px]',
+                  className: 'tabular-nums text-right min-w-[50px] sm:min-w-[70px]',
                 },
-                { key: 'ozet', header: 'Detay / Özet', className: 'min-w-[160px] text-ink-muted text-xs' },
+                { key: 'ozet', header: 'Detay / Özet', className: 'min-w-[120px] sm:min-w-[160px] text-ink-muted text-xs' },
                 {
                   key: 'actions',
                   header: 'İşlemler',

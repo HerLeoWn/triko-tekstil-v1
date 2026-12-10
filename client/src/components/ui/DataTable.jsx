@@ -140,7 +140,7 @@ export default function DataTable({
         enableFiltering: filterable && col.filterable !== false,
         filterFn: col.filterFn || 'includesString',
         size: col.width,
-        minSize: col.minWidth,
+        minSize: col.minWidth ? col.minWidth : undefined,
         maxSize: col.maxWidth,
       });
     });

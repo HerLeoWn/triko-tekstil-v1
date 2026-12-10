@@ -116,7 +116,7 @@ export default function DepoTransferModal({ isOpen, onClose, depolar = [], cuval
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6 backdrop-blur-xs">
-      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="w-full max-w-full max-h-[90dvh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl">
         {/* Başlık */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4 shrink-0">
           <div className="flex items-center gap-3">

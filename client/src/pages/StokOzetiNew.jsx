@@ -139,7 +139,7 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
         {/* İstatistik Kartları */}
         <StatCards cards={statCards} columns={4} className="mb-6" />
 
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[280px_1fr]">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(240px,280px)_1fr]">
           {/* Sol: Renk Dağılımı */}
           <section className="card p-4 sm:p-5 min-w-0 overflow-hidden" aria-labelledby="renk-dagilim-title">
             <h2 id="renk-dagilim-title" className="mb-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
@@ -167,8 +167,8 @@ function StokOzetiSayfa({ kullanici, onCikis, refresh }) {
             <DataTable
               data={urunGruplari}
               columns={[
-                { key: 'kod', header: 'Kod', className: 'font-semibold min-w-[72px] whitespace-nowrap' },
-                { key: 'ad', header: 'Ürün Adı', className: 'min-w-[140px]' },
+                { key: 'kod', header: 'Kod', className: 'font-semibold min-w-[72px] sm:min-w-[85px] whitespace-nowrap' },
+                { key: 'ad', header: 'Ürün Adı', className: 'min-w-[140px] sm:min-w-[160px]' },
                 {
                   key: 'seri',
                   header: 'Seri',

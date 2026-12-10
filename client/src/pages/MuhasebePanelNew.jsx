@@ -287,13 +287,13 @@ function MuhasebePanelSayfa({ activeTab }) {
         onTabChange={setFilterTip}
       />
 
-      <main className="mx-auto max-w-7xl w-full overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[95%] 2xl:max-w-[1800px] w-full overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
         <StatCards cards={tipCards} columns={4} className="mb-6" />
 
         {activeTab === 'ozet' ? (
           <div className="space-y-6">
             {data.ozet?.depolar && (
-              <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 <button
                   type="button"
                   onClick={() => setSeciliDepo('')}

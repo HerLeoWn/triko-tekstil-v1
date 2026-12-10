@@ -7,7 +7,7 @@ export default function SlideOver({
   onClose,
   title,
   children,
-  width = '720px',
+  width = 'min(800px, calc(100vw - 1rem))',
   showCloseButton = true,
   className = '',
   footer,
@@ -78,8 +78,7 @@ export default function SlideOver({
         ref={panelRef}
         style={{ '--so-w': width || '560px' }}
         className={`
-          relative z-10 flex h-full w-full max-w-full sm:max-w-[var(--so-w)] flex-col
-          bg-surface-alt border-l border-border shadow-lift animate-slide-in
+          relative z-10 flex h-full w-full max-w-full sm:max-w-[var(--so-w)] flex-col bg-surface-alt border-l border-border shadow-lift animate-slide-in
           ${className}
         `}
         role="document"

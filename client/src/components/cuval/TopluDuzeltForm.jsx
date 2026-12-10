@@ -42,7 +42,7 @@ export function TopluDuzeltForm({ grup, depolar, onClose, onSave }) {
       <div className="mt-3">
         <div className="mb-1.5 text-xs font-medium text-muted">Yeni içerik (renk ve seri)</div>
         {parcalar.map((p, k) => (
-          <div key={k} className="mb-2 grid grid-cols-[1fr_110px_36px] items-end gap-2">
+          <div key={k} className="mb-2 grid grid-cols-[1fr_110px_36px] sm:grid-cols-[1fr_120px_40px] items-end gap-2">
             <input className="inp" placeholder="Renk" value={p.renk}
               onChange={(e) => setParcalar((ps) => ps.map((x, m) => (m === k ? { ...x, renk: e.target.value } : x)))} />
             <input className="inp" type="number" min="1" placeholder="Seri" value={p.seri}
@@ -55,7 +55,7 @@ export function TopluDuzeltForm({ grup, depolar, onClose, onSave }) {
           onClick={() => setParcalar((ps) => [...ps, { renk: '', seri: '' }])}>+ Renk ekle</button>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Eksik seriler">
           <input className="inp" placeholder="örn: S M L; XL" value={eksik} onChange={(e) => setEksik(e.target.value)} />
         </Field>

@@ -219,7 +219,7 @@ export default function CuvalSlideOver({
       isOpen={isOpen}
       onClose={onClose}
       title={initialData.id ? 'Çuvalı düzenle' : 'Yeni çuval(lar)'}
-      width="800px"
+      width="min(800px, calc(100vw - 1rem))"
       footer={
         <div className="flex w-full justify-end gap-3">
           <button
